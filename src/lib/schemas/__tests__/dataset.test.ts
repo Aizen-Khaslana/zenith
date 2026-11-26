@@ -16,7 +16,9 @@ import {
 
 import {
   createDatasetPayloadSchema,
+  createTransactionInputSchema,
   getIssueCode,
+  openingBalanceSchema,
   transactionInputSchema,
   type DatasetIssueCode,
   type TransactionInput,
@@ -361,5 +363,45 @@ describe("kolom payload lain", () => {
       file_name: "a".repeat(MAX_FILE_NAME_LENGTH),
     });
     expect(schema.safeParse(p).success).toBe(true);
+  });
+});
+
+describe("openingBalanceSchema (V-14, dipakai formulir)", () => {
+  test.each([0, 200_000, 999_999_999])("%p diterima", (value) => {
+    expect(openingBalanceSchema.parse(value)).toBe(value);
+  });
+
+  test.each([-1, 1.5, 1_000_000_000, "200000", null, undefined, Number.NaN])(
+    "%p ditolak hanya V-14",
+    (value) => {
+      const result = openingBalanceSchema.safeParse(value);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((i) => getIssueCode(i))).toEqual([
+        "V-14",
+      ]);
+    },
+  );
+});
+
+describe("createTransactionInputSchema (baris dengan V-03)", () => {
+  const rowSchema = createTransactionInputSchema({ today: TODAY });
+
+  test("tanggal hari ini diterima, sesudahnya V-03", () => {
+    expect(rowSchema.safeParse({ ...validExpense, date: TODAY }).success).toBe(
+      true,
+    );
+    const result = rowSchema.safeParse({
+      ...validExpense,
+      date: addDays(TODAY, 1),
+    });
+    expect(result.error?.issues.map((i) => [getIssueCode(i), i.path])).toEqual([
+      ["V-03", ["date"]],
+    ]);
+  });
+
+  test("hari ini tidak valid ditolak", () => {
+    expect(() => createTransactionInputSchema({ today: "x" })).toThrow(
+      RangeError,
+    );
   });
 });

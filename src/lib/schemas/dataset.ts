@@ -161,6 +161,36 @@ export const transactionInputSchema: z.ZodType<
   unknown
 > = rowSchema(null);
 
+/** Skema satu baris dengan V-03, untuk tabel input manual (PRD 5.2). */
+export function createTransactionInputSchema({
+  today,
+}: {
+  today: string;
+}): z.ZodType<TransactionInput, z.ZodTypeDef, unknown> {
+  if (!isValidIsoDate(today)) {
+    throw new RangeError(`Tanggal hari ini tidak valid: "${today}"`);
+  }
+  return rowSchema(today);
+}
+
+function isValidOpeningBalance(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_OPENING_BALANCE
+  );
+}
+
+/** Saldo Kas Awal (V-14), dipakai formulir impor dan payload. */
+export const openingBalanceSchema: z.ZodType<number, z.ZodTypeDef, unknown> = z
+  .unknown()
+  .transform((value, ctx) => {
+    if (isValidOpeningBalance(value)) return value;
+    addCodedIssue(ctx, "V-14", []);
+    return z.NEVER;
+  });
+
 /**
  * Skema payload dataset. `today` adalah tanggal hari ini pada zona
  * Asia/Jakarta (jakartaToday), diberikan pemanggil (Aturan 3 butir 11).
@@ -194,11 +224,7 @@ export function createDatasetPayloadSchema({
     if (!fileType.success) forward("file_type", fileType.error);
 
     const balance = payload.opening_balance;
-    const balanceOk =
-      typeof balance === "number" &&
-      Number.isInteger(balance) &&
-      balance >= 0 &&
-      balance <= MAX_OPENING_BALANCE;
+    const balanceOk = isValidOpeningBalance(balance);
     if (!balanceOk) {
       addCodedIssue(ctx, "V-14", ["opening_balance"]);
       ok = false;
@@ -244,7 +270,12 @@ export function createDatasetPayloadSchema({
       ok = false;
     }
 
-    if (!ok || !fileName.success || !fileType.success || !balanceOk) {
+    if (
+      !ok ||
+      !fileName.success ||
+      !fileType.success ||
+      !isValidOpeningBalance(balance)
+    ) {
       return z.NEVER;
     }
     return {
