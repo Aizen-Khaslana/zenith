@@ -34,6 +34,29 @@ const LAMPIRAN_C = {
   TIMEZONE: "Asia/Jakarta",
 } as const;
 
+// Pengecualian: konstanta di luar Lampiran C yang disetujui pemilik produk.
+// Tambah di sini hanya dengan kode keputusan pada PRD Bagian 10.3.
+const EXCEPTIONS = {
+  // K-75: panjang maksimal file_name pada PRD 6.1.
+  MAX_FILE_NAME_LENGTH: 100,
+} as const;
+
+describe("konstanta pengecualian (PRD 10.3)", () => {
+  test.each(Object.entries(EXCEPTIONS))(
+    "%s sesuai keputusan",
+    (name, value) => {
+      expect(constants).toHaveProperty(name);
+      expect(constants[name as keyof typeof constants]).toEqual(value);
+    },
+  );
+
+  test("pengecualian tidak menimpa nama Lampiran C", () => {
+    for (const name of Object.keys(EXCEPTIONS)) {
+      expect(Object.keys(LAMPIRAN_C)).not.toContain(name);
+    }
+  });
+});
+
 describe("konstanta Lampiran C", () => {
   test.each(Object.entries(LAMPIRAN_C))(
     "%s sesuai Lampiran C",
@@ -43,9 +66,9 @@ describe("konstanta Lampiran C", () => {
     },
   );
 
-  test("tidak ada konstanta di luar Lampiran C", () => {
+  test("tidak ada konstanta di luar Lampiran C dan pengecualian", () => {
     expect(Object.keys(constants).sort()).toEqual(
-      Object.keys(LAMPIRAN_C).sort(),
+      [...Object.keys(LAMPIRAN_C), ...Object.keys(EXCEPTIONS)].sort(),
     );
   });
 

@@ -1,0 +1,79 @@
+// Tipe masukan dan keluaran engine (PRD Bagian 7). Kecocokan dengan kolom
+// Drizzle diperiksa di src/server/db/__tests__/engine-types.test.ts, sehingga
+// berkas ini tidak mengimpor Drizzle. Tipe hasil simulasi ditunda (K-78).
+
+import type {
+  ExpenseTier,
+  HealthStatus,
+  RegressionStatus,
+  RunwayStatus,
+  TransactionType,
+} from "@/lib/domain/enums";
+
+/** Satu transaksi. Nama kolom sama dengan payload Bagian 6.1. */
+export type EngineTransaction = {
+  /** YYYY-MM-DD */
+  date: string;
+  /** Rupiah, bilangan bulat lebih dari 0. */
+  amount: number;
+  type: TransactionType;
+  /** null untuk PEMASUKAN, terisi untuk PENGELUARAN. */
+  expense_tier: ExpenseTier | null;
+};
+
+export type EngineInput = {
+  /** S_0, rupiah bilangan bulat. */
+  openingBalance: number;
+  /** Paling sedikit satu baris (F-05). */
+  transactions: readonly EngineTransaction[];
+};
+
+/**
+ * Seluruh kolom batch_analytics kecuali batch_id. Besaran riil disimpan
+ * tanpa pembulatan (PRD 7.8).
+ */
+export type BatchAnalytics = {
+  /** I_total */
+  totalIncome: number;
+  /** E */
+  totalExpense: number;
+  expensePrimer: number;
+  expenseSekunder: number;
+  expenseTersier: number;
+  /** S_now, dapat negatif. */
+  currentBalance: number;
+  /** (I_total - E) / I_total. null bila I_total = 0. */
+  ncfRatio: number | null;
+  healthStatus: HealthStatus;
+  /** ρ per jenis. null bila E = 0. */
+  ratioPrimer: number | null;
+  ratioSekunder: number | null;
+  ratioTersier: number | null;
+  /** B = E / N_hari. */
+  burnRate: number;
+  runwayStatus: RunwayStatus;
+  /** R. 0 bila HABIS, null bila TIDAK_TERHINGGA. */
+  runwayDays: number | null;
+  regressionStatus: RegressionStatus;
+  /** m dan c. null bila DATA_TIDAK_CUKUP. */
+  slopeM: number | null;
+  interceptC: number | null;
+  /** YYYY-MM-DD, terisi bila DIPREDIKSI atau ESTIMASI_RATA_RATA. */
+  depletionDate: string | null;
+};
+
+/** Kolom import_batches yang dihitung dari transaksi (6.1 ketentuan 2). */
+export type BatchDerived = {
+  rowCount: number;
+  /** D_min */
+  periodStart: string;
+  /** D_max */
+  periodEnd: string;
+  /** N_hari */
+  dayCount: number;
+  /** Jumlah tanggal unik yang memiliki PENGELUARAN (F-07, K-04). */
+  activeDayCount: number;
+};
+
+/** Hasil lengkap engine untuk disimpan pada impor atau hitung ulang. */
+export type EngineResult = BatchAnalytics & BatchDerived;

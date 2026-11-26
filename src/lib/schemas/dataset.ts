@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   MAX_AMOUNT,
   MAX_DAY_SPAN,
+  MAX_FILE_NAME_LENGTH,
   MAX_LABEL_LENGTH,
   MAX_OPENING_BALANCE,
   MAX_ROWS,
@@ -23,10 +24,6 @@ import {
   type FileType,
   type TransactionType,
 } from "@/lib/domain/enums";
-
-// PRD 6.1 menetapkan file_name maksimal 100 karakter tanpa nama konstanta di
-// Lampiran C. Menunggu keputusan pemilik produk (laporan T2).
-const MAX_FILE_NAME_LENGTH = 100;
 
 export const DATASET_ISSUE_CODES = [
   "V-01",

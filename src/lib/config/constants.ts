@@ -21,6 +21,12 @@ export const MAX_OPENING_BALANCE = 999_999_999;
 /** Panjang maksimal Nama Transaksi (V-05). */
 export const MAX_LABEL_LENGTH = 100;
 
+/**
+ * Panjang maksimal nama berkas pada payload (PRD 6.1). Pengecualian di luar
+ * Lampiran C (K-75).
+ */
+export const MAX_FILE_NAME_LENGTH = 100;
+
 // Engine
 /** Hari pengeluaran unik minimal agar regresi dihitung (F-07, K-04). */
 export const MIN_EXPENSE_DAYS = 3;

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { type z } from "zod";
 
-import { MAX_AMOUNT, MAX_LABEL_LENGTH, MAX_ROWS } from "@/lib/config/constants";
+import {
+  MAX_AMOUNT,
+  MAX_FILE_NAME_LENGTH,
+  MAX_LABEL_LENGTH,
+  MAX_ROWS,
+} from "@/lib/config/constants";
 import { addDays } from "@/lib/date/calendar";
 import {
   D01_OPENING_BALANCE,
@@ -198,7 +203,9 @@ describe("batas nilai baris", () => {
   });
 
   test("pemasukan tanpa kunci expense_tier diterima sebagai null", () => {
-    const { expense_tier: _omit, ...row } = validIncome;
+    const row: Partial<TransactionInput> = { ...validIncome };
+    delete row.expense_tier;
+    expect(row).not.toHaveProperty("expense_tier");
     const parsed = schema.parse(payloadWith([row]));
     expect(parsed.transactions[0]?.expense_tier).toBeNull();
   });
@@ -319,7 +326,7 @@ describe("kolom payload lain", () => {
 
   test.each([
     ["kosong", ""],
-    ["101 karakter", "a".repeat(101)],
+    ["101 karakter", "a".repeat(MAX_FILE_NAME_LENGTH + 1)],
   ])("file_name %s ditolak", (_name, fileName) => {
     const issues = issuesOf(
       payloadWith([validExpense], { file_name: fileName }),
@@ -350,7 +357,9 @@ describe("kolom payload lain", () => {
   });
 
   test("file_name 100 karakter diterima", () => {
-    const p = payloadWith([validExpense], { file_name: "a".repeat(100) });
+    const p = payloadWith([validExpense], {
+      file_name: "a".repeat(MAX_FILE_NAME_LENGTH),
+    });
     expect(schema.safeParse(p).success).toBe(true);
   });
 });
