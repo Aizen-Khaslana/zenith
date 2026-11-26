@@ -26,3 +26,15 @@ export const REGRESSION_STATUSES = [
   "TIDAK_HABIS",
 ] as const;
 export type RegressionStatus = (typeof REGRESSION_STATUSES)[number];
+
+// Simulasi (PRD 6.6, 7.7). SCENARIO_TYPES sama dengan simulations.scenario_type.
+export const SCENARIO_TYPES = ["BARANG_IMPIAN", "UTANG"] as const;
+export type ScenarioType = (typeof SCENARIO_TYPES)[number];
+
+/** Hasil penilaian simulator, tidak disimpan (7.9). */
+export const SIMULATION_VERDICTS = [
+  "REALISTIS",
+  "PERLU_HEMAT",
+  "TIDAK_REALISTIS",
+] as const;
+export type SimulationVerdict = (typeof SIMULATION_VERDICTS)[number];

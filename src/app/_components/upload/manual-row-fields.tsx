@@ -3,6 +3,7 @@
 import { Trash2Icon } from "lucide-react";
 import { useId } from "react";
 
+import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,10 +17,6 @@ import type {
 import { cn } from "@/lib/utils";
 
 const TYPE_LABELS = { PEMASUKAN: "Pemasukan", PENGELUARAN: "Pengeluaran" };
-
-// Select bawaan browser bergaya sama dengan Input (komponen ui/input).
-const SELECT_CLASS =
-  "border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 disabled:bg-input/50 h-10 w-full min-w-0 rounded-lg border bg-transparent px-2.5 text-sm outline-none focus-visible:ring-3 aria-invalid:ring-3 disabled:cursor-not-allowed disabled:opacity-50";
 
 type ManualRowFieldsProps = {
   row: ManualRow;
@@ -127,14 +124,13 @@ export function ManualRowFields({
         <Label htmlFor={id("type")} className="lg:sr-only">
           Tipe
         </Label>
-        <select
+        <NativeSelect
           value={row.type}
           onChange={(e) => {
             const type = e.target.value as ManualRow["type"];
             // Jenis dikosongkan saat Tipe menjadi Pemasukan (PRD 5.2).
             onChange(type === "PEMASUKAN" ? { type, tier: "" } : { type });
           }}
-          className={SELECT_CLASS}
           {...aria("type")}
         >
           <option value="">Pilih tipe</option>
@@ -143,20 +139,19 @@ export function ManualRowFields({
               {TYPE_LABELS[t]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <FieldError id={errorId("type")} message={errors.type} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={id("tier")} className="lg:sr-only">
           Jenis Pengeluaran
         </Label>
-        <select
+        <NativeSelect
           value={isIncome ? "" : row.tier}
           disabled={isIncome}
           onChange={(e) =>
             onChange({ tier: e.target.value as ManualRow["tier"] })
           }
-          className={SELECT_CLASS}
           {...aria("tier")}
         >
           <option value="">{isIncome ? "-" : "Pilih jenis"}</option>
@@ -165,7 +160,7 @@ export function ManualRowFields({
               {EXPENSE_TIER_LABELS[t]}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <FieldError id={errorId("tier")} message={errors.tier} />
       </div>
       <div className={cn("hidden lg:flex lg:h-10 lg:items-center")}>

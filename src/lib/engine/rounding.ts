@@ -172,3 +172,15 @@ export function roundRunwayGap(
           : "SAME",
   };
 }
+
+/**
+ * Pecahan tidak negatif dibulatkan setengah ke atas (PRD 7.8: sisihan per
+ * hari dan nilai pemangkasan per hari). Pecahan negatif ditolak; pemanggil
+ * menampilkan "Belum ada sisa untuk disisihkan" untuk g ≤ 0.
+ */
+export function roundFractionHalfUp(
+  { numerator, denominator }: { numerator: number; denominator: number },
+  decimals: number,
+): number {
+  return roundHalfUpRatio(numerator, denominator, decimals);
+}

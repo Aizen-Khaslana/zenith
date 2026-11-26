@@ -1,12 +1,13 @@
 // Tipe masukan dan keluaran engine (PRD Bagian 7). Kecocokan dengan kolom
 // Drizzle diperiksa di src/server/db/__tests__/engine-types.test.ts, sehingga
-// berkas ini tidak mengimpor Drizzle. Tipe hasil simulasi ditunda (K-78).
+// berkas ini tidak mengimpor Drizzle. Tipe simulasi mengikuti PRD 1.11 (K-79).
 
 import type {
   ExpenseTier,
   HealthStatus,
   RegressionStatus,
   RunwayStatus,
+  SimulationVerdict,
   TransactionType,
 } from "@/lib/domain/enums";
 
@@ -89,4 +90,53 @@ export type SafeLimit = {
   remainingDays: number;
   /** Jenis dengan ρ tertinggi. null bila E = 0. */
   burdenedTier: ExpenseTier | null;
+};
+
+/** Pecahan bilangan bulat; dibulatkan hanya pada tampilan (PRD 7.7). */
+export type Fraction = { numerator: number; denominator: number };
+
+/** Masukan simulator (PRD 7.7). P = targetAmount, T = targetDays. */
+export type SimulationEngineInput = Pick<
+  BatchAnalytics,
+  | "totalIncome"
+  | "totalExpense"
+  | "expenseTersier"
+  | "currentBalance"
+  | "healthStatus"
+> &
+  Pick<BatchDerived, "dayCount"> & {
+    targetAmount: number;
+    targetDays: number;
+  };
+
+/** Besaran untuk satu persentase pemangkasan c (0 atau MAX_CUT_PERCENT). */
+export type SimulationPattern = {
+  /** g(c) = G(c) / (100 × N_hari). Dapat nol atau negatif. */
+  dailySaving: Fraction;
+  /** null bila G(c) ≤ 0. */
+  estimatedDays: number | null;
+  /** null bila hasilnya 0. */
+  reducedTarget: number | null;
+  /** Rupiah per hari, dibulatkan ke atas, tidak negatif. */
+  extraIncomePerDay: number;
+};
+
+/** Hasil simulator (PRD 7.7). Dihitung saat dibaca, tidak disimpan. */
+export type SimulationResult = {
+  verdict: SimulationVerdict;
+  need: number;
+  /** Status RAWAN atau KRITIS. */
+  caution: boolean;
+  /** Perkiraan hari pola saat ini: 0 bila need = 0, null bila G(0) ≤ 0. */
+  estimatedDays: number | null;
+  /** S_now - P, hanya bila need = 0. */
+  remainingAfterPurchase: number | null;
+  /** ceil(need / T). null bila need = 0. */
+  dailyNeed: number | null;
+  /** Hanya PERLU_HEMAT. */
+  cut: { percent: number; perDay: Fraction } | null;
+  /** Pola saat ini (c = 0). null bila need = 0. */
+  current: SimulationPattern | null;
+  /** Hemat maksimal (c = MAX_CUT_PERCENT). null bila need = 0. */
+  maxCut: SimulationPattern | null;
 };

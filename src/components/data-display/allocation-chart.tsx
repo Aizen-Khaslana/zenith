@@ -11,19 +11,7 @@ import { formatPercent } from "@/lib/format/number";
 import { cn } from "@/lib/utils";
 
 import { Rupiah } from "./rupiah";
-
-// Warna jenis dari token chart (globals.css): Primer, Sekunder, Tersier.
-const TIER_COLOR: Record<ExpenseTier, string> = {
-  PRIMER: "var(--color-chart-1)",
-  SEKUNDER: "var(--color-chart-2)",
-  TERSIER: "var(--color-chart-3)",
-};
-const TIER_DOT: Record<ExpenseTier, string> = {
-  PRIMER: "bg-chart-1",
-  SEKUNDER: "bg-chart-2",
-  TERSIER: "bg-chart-3",
-};
-const TIERS: readonly ExpenseTier[] = ["PRIMER", "SEKUNDER", "TERSIER"];
+import { TIER_BG, TIER_COLOR, TIERS } from "./tier-style";
 
 type AllocationChartProps = {
   expensePrimer: number;
@@ -114,7 +102,7 @@ export function AllocationChart({
             <span className="flex items-center gap-2">
               <span
                 aria-hidden="true"
-                className={cn("size-2.5 rounded-full", TIER_DOT[s.tier])}
+                className={cn("size-2.5 rounded-full", TIER_BG[s.tier])}
               />
               {s.label}
             </span>

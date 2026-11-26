@@ -10,12 +10,14 @@ import {
   HEALTH_STATUSES,
   REGRESSION_STATUSES,
   RUNWAY_STATUSES,
+  SCENARIO_TYPES,
   TRANSACTION_TYPES,
   type ExpenseTier,
   type FileType,
   type HealthStatus,
   type RegressionStatus,
   type RunwayStatus,
+  type ScenarioType,
   type TransactionType,
 } from "@/lib/domain/enums";
 import type {
@@ -28,7 +30,12 @@ import type {
 import type { DatasetPayload, TransactionInput } from "@/lib/schemas/dataset";
 import { D01_OPENING_BALANCE, D01_TRANSACTIONS } from "@/lib/sample/d01";
 
-import { batchAnalytics, importBatches, transactions } from "../schema";
+import {
+  batchAnalytics,
+  importBatches,
+  simulations,
+  transactions,
+} from "../schema";
 
 // Kesamaan tipe persis: gagal bila ada kolom kurang, lebih, atau beda tipe.
 type Equal<A, B> =
@@ -40,6 +47,7 @@ type Expect<T extends true> = T;
 type AnalyticsRow = typeof batchAnalytics.$inferSelect;
 type ImportBatchRow = typeof importBatches.$inferSelect;
 type TransactionRow = typeof transactions.$inferSelect;
+type SimulationRow = typeof simulations.$inferSelect;
 
 // Kolom import_batches yang bukan hasil perhitungan engine: identitas,
 // masukan pengguna, engine_version (diisi server dari ENGINE_VERSION, K-74),
@@ -67,6 +75,7 @@ export type TypeChecks = [
   Expect<Equal<TransactionType, TransactionRow["type"]>>,
   Expect<Equal<ExpenseTier | null, TransactionRow["expenseTier"]>>,
   Expect<Equal<FileType, ImportBatchRow["fileType"]>>,
+  Expect<Equal<ScenarioType, SimulationRow["scenarioType"]>>,
   // Keluaran skema Zod dapat langsung menjadi masukan engine.
   Expect<TransactionInput extends EngineTransaction ? true : false>,
   Expect<
@@ -88,6 +97,7 @@ describe("enum domain sama dengan enum kolom Drizzle", () => {
     ["type", TRANSACTION_TYPES, transactions.type.enumValues],
     ["expense_tier", EXPENSE_TIERS, transactions.expenseTier.enumValues],
     ["file_type", FILE_TYPES, importBatches.fileType.enumValues],
+    ["scenario_type", SCENARIO_TYPES, simulations.scenarioType.enumValues],
   ] as const)("%s", (_column, domain, drizzle) => {
     expect([...domain]).toEqual([...drizzle]);
   });

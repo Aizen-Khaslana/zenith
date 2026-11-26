@@ -12,7 +12,10 @@ export const AUTH_MESSAGES = {
 
 /** Kesalahan validasi tanpa nomor baris (Lampiran B). */
 export const VALIDATION_MESSAGES = {
+  "V-15": "Target harus bilangan bulat lebih dari 0.",
   "V-16": "Nama direktori wajib diisi, maksimal 100 karakter.",
+  "V-17": "Target hari harus bilangan bulat, 1 sampai 1.825.",
+  "V-18": "Nama target wajib diisi, maksimal 60 karakter.",
 } as const;
 
 /** Kesalahan per baris V-01 sampai V-13. {n} nomor baris, {nilai} isi sel. */

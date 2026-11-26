@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 
+import { AllocationSection } from "@/app/_components/analysis/allocation-section";
 import { HeaderSection } from "@/app/_components/analysis/header-section";
 import { OverviewSection } from "@/app/_components/analysis/overview-section";
 import { SummarySection } from "@/app/_components/analysis/summary-section";
-import { ChartsSection } from "@/app/_components/dashboard/charts-section";
 import { directoryCrumbs } from "@/app/_components/directories/directory-crumbs";
 import { directoryWarnings } from "@/app/_components/directories/directory-warnings";
 import { SummaryCardSection } from "@/app/_components/narasi/summary-card-section";
+import { ExpenseTrendCard } from "@/components/data-display/expense-trend-card";
 import { SampleDataNotice } from "@/components/feedback/sample-data-notice";
 import { WarningList } from "@/components/feedback/warning-list";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
@@ -48,9 +49,11 @@ export default async function Page({ params }: PageProps) {
         analytics={analytics}
         openingBalance={dataset.openingBalance}
       />
-      <ChartsSection
+      <AllocationSection analytics={analytics} />
+      <ExpenseTrendCard
         analytics={analytics}
         dailyExpenses={dataset.dailyExpenses}
+        title="Tren pengeluaran dan proyeksi"
       />
       <SummaryCardSection scope="ANALISIS" />
     </div>
