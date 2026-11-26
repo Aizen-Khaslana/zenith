@@ -1,14 +1,10 @@
 import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 
-import { HORIZON_DAYS } from "@/lib/config/constants";
 import type { RegressionStatus, RunwayStatus } from "@/lib/domain/enums";
-import { formatLongDate } from "@/lib/format/date";
-import { formatDecimal } from "@/lib/format/number";
 import { cn } from "@/lib/utils";
 
-// Runway ditampilkan satu desimal (PRD 7.8).
-const RUNWAY_DECIMALS = 1;
+import { predictionSentence, runwayHeadline } from "./runway-text";
 
 type RunwayCardProps = {
   runwayStatus: RunwayStatus;
@@ -21,37 +17,6 @@ type RunwayCardProps = {
   className?: string;
 };
 
-function runwayHeadline(status: RunwayStatus, days: number | null): string {
-  if (status === "HABIS") return "Kas sudah habis";
-  if (status === "TIDAK_TERHINGGA" || days === null) return "Tidak terhingga";
-  return `${formatDecimal(days, RUNWAY_DECIMALS)} hari`;
-}
-
-function runwayNote(status: RunwayStatus): string | null {
-  if (status === "NORMAL") return "Runway dengan pengeluaran rata-rata tetap";
-  if (status === "TIDAK_TERHINGGA")
-    return "Tidak ada pengeluaran pada periode data";
-  return null;
-}
-
-function predictionText(
-  status: RegressionStatus,
-  date: string | null,
-): string | null {
-  switch (status) {
-    case "DIPREDIKSI":
-      return date ? `Prediksi tren (regresi): ${formatLongDate(date)}` : null;
-    case "ESTIMASI_RATA_RATA":
-      return date ? `Estimasi rata-rata: ${formatLongDate(date)}` : null;
-    case "TIDAK_HABIS":
-      return `Tidak diprediksi habis dalam ${HORIZON_DAYS} hari`;
-    case "DATA_TIDAK_CUKUP":
-      return "Data pengeluaran belum cukup untuk memprediksi tanggal habis";
-    case "SUDAH_HABIS":
-      return null;
-  }
-}
-
 /** Kartu daya tahan keuangan: runway dan tanggal habis (PRD 5.3, 5.4). */
 export function RunwayCard({
   runwayStatus,
@@ -61,8 +26,11 @@ export function RunwayCard({
   href,
   className,
 }: RunwayCardProps) {
-  const note = runwayNote(runwayStatus);
-  const prediction = predictionText(regressionStatus, depletionDate);
+  const note =
+    runwayStatus === "NORMAL"
+      ? "Runway dengan pengeluaran rata-rata tetap"
+      : null;
+  const prediction = predictionSentence(regressionStatus, depletionDate);
   return (
     <section
       className={cn(

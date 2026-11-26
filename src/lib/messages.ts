@@ -58,6 +58,10 @@ export const WARNING_MESSAGES = {
     `Transaksi terakhir bertanggal ${formatLongDate(dMax)}. Prediksi dihitung terhadap tanggal tersebut, bukan hari ini.`,
   "W-02": ({ dayCount }: { dayCount: number }) =>
     `Periode data hanya ${dayCount} hari. Hasil lebih akurat bila data mencakup satu siklus uang saku penuh (sekitar satu bulan).`,
+  "W-03": () =>
+    "Data pengeluaran belum cukup untuk membentuk tren (minimal 3 hari berbeda yang memiliki pengeluaran). Prediksi tanggal habis tidak tersedia.",
+  "W-04": () =>
+    "Prediksi mengasumsikan pola pengeluaran pada periode ini berlanjut dan tidak memperhitungkan pemasukan baru.",
 } as const;
 
 export function formatBasicWarning(warning: BasicWarning): string {

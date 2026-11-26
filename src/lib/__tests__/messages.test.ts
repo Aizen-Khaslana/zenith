@@ -63,3 +63,17 @@ describe("aturan teks", () => {
     expect(text).not.toMatch(/[–—]/);
   });
 });
+
+describe("templat W-03 dan W-04 (Lampiran B)", () => {
+  test("W-03", () => {
+    expect(WARNING_MESSAGES["W-03"]()).toBe(
+      "Data pengeluaran belum cukup untuk membentuk tren (minimal 3 hari berbeda yang memiliki pengeluaran). Prediksi tanggal habis tidak tersedia.",
+    );
+  });
+
+  test("W-04", () => {
+    expect(WARNING_MESSAGES["W-04"]()).toBe(
+      "Prediksi mengasumsikan pola pengeluaran pada periode ini berlanjut dan tidak memperhitungkan pemasukan baru.",
+    );
+  });
+});

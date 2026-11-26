@@ -6,6 +6,7 @@ import {
   roundHalfUpRatio,
   roundNcfPercent,
   roundRunwayDays,
+  roundRunwayGap,
   truncateRatio,
 } from "../rounding";
 
@@ -178,5 +179,51 @@ describe("roundAllocationPercent", () => {
 
   test("E = 0: tidak tersedia (D-04)", () => {
     expect(roundAllocationPercent(0, 0)).toBeNull();
+  });
+});
+
+// PRD 7.4 dan K-85: selisih R - n dibulatkan dari nilai mutlaknya, arah dengan kata.
+describe("roundRunwayGap", () => {
+  test("D-01: R 6,4188 dan n = 5, regresi lebih cepat 1,4 hari (AC-03.1)", () => {
+    expect(
+      roundRunwayGap(
+        { currentBalance: 613_000, totalExpense: 1_337_000, dayCount: 14 },
+        5,
+      ),
+    ).toEqual({ days: 1.4, direction: "REGRESSION_EARLIER" });
+  });
+
+  test("D-08: R 35,24 dan n = 11, regresi lebih cepat 24,2 hari", () => {
+    expect(
+      roundRunwayGap(
+        { currentBalance: 815_000, totalExpense: 185_000, dayCount: 8 },
+        11,
+      ),
+    ).toEqual({ days: 24.2, direction: "REGRESSION_EARLIER" });
+  });
+
+  test("R lebih kecil dari n: regresi lebih lambat", () => {
+    // R = 100 × 2 / 40 = 5, n = 7: selisih 2,0
+    expect(
+      roundRunwayGap({ currentBalance: 100, totalExpense: 40, dayCount: 2 }, 7),
+    ).toEqual({ days: 2, direction: "REGRESSION_LATER" });
+  });
+
+  test("R sama dengan n: tanpa selisih", () => {
+    expect(
+      roundRunwayGap({ currentBalance: 100, totalExpense: 40, dayCount: 2 }, 5),
+    ).toEqual({ days: 0, direction: "SAME" });
+  });
+
+  test("seri setengah ke atas dari nilai mutlak", () => {
+    // R = 23 × 2 / 40 = 1,15; n = 0: 1,15 menjadi 1,2
+    expect(
+      roundRunwayGap({ currentBalance: 23, totalExpense: 40, dayCount: 2 }, 0)
+        .days,
+    ).toBe(1.2);
+    // R = 1,15; n = 2,3 tidak mungkin; n = 2: |1,15 - 2| = 0,85 menjadi 0,9
+    expect(
+      roundRunwayGap({ currentBalance: 23, totalExpense: 40, dayCount: 2 }, 2),
+    ).toEqual({ days: 0.9, direction: "REGRESSION_LATER" });
   });
 });

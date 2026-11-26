@@ -132,3 +132,43 @@ export function roundAllocationPercent(
     PERCENT_DECIMALS,
   );
 }
+
+export type RunwayGapDirection =
+  "REGRESSION_EARLIER" | "REGRESSION_LATER" | "SAME";
+
+/**
+ * Selisih pembanding R - n untuk status DIPREDIKSI (PRD 7.4). Dibulatkan
+ * setengah ke atas dari nilai mutlaknya, satu desimal; arahnya dinyatakan
+ * terpisah (K-85). R = S_now × N_hari / E.
+ */
+export function roundRunwayGap(
+  {
+    currentBalance,
+    totalExpense,
+    dayCount,
+  }: Pick<BatchAnalytics, "currentBalance" | "totalExpense"> &
+    Pick<BatchDerived, "dayCount">,
+  depletionDays: number,
+): { days: number; direction: RunwayGapDirection } {
+  assertSafeInteger(currentBalance, "S_now");
+  assertSafeInteger(totalExpense, "E");
+  assertSafeInteger(dayCount, "N_hari");
+  assertSafeInteger(depletionDays, "n");
+  if (currentBalance <= 0 || totalExpense <= 0 || dayCount <= 0) {
+    throw new RangeError("Selisih butuh S_now, E, dan N_hari positif");
+  }
+  // (R - n) × E = S_now × N_hari - n × E
+  const numerator =
+    BigInt(currentBalance) * BigInt(dayCount) -
+    BigInt(depletionDays) * BigInt(totalExpense);
+  const absolute = numerator < 0n ? -numerator : numerator;
+  return {
+    days: ratioHalfUp(absolute, BigInt(totalExpense), RUNWAY_DECIMALS),
+    direction:
+      numerator > 0n
+        ? "REGRESSION_EARLIER"
+        : numerator < 0n
+          ? "REGRESSION_LATER"
+          : "SAME",
+  };
+}
