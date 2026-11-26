@@ -1,18 +1,17 @@
-import { PlaceholderSection } from "@/app/_components/placeholder/placeholder-section";
-import { PageBreadcrumb } from "@/components/page-breadcrumb";
+import { notFound, redirect } from "next/navigation";
+
+import { findSampleDirectory } from "@/lib/sample/directories";
 import { requireSession } from "@/server/better-auth/require-session";
 
-// SEMENTARA: PRD 5.0 menjadikan rute ini pengarah (berisi data ke analysis,
-// kosong ke import). Pengarah membutuhkan getOwnedDirectory dan data impor,
-// sehingga dikerjakan pada WP-04. Nama direktori juga baru tersedia di WP-04.
-export default async function Page() {
+type PageProps = { params: Promise<{ id: string }> };
+
+// Pengarah (PRD 5.0): berisi data ke analysis, kosong ke import.
+// SEMENTARA (K-88): dari data contoh.
+export default async function Page({ params }: PageProps) {
   await requireSession();
-  return (
-    <>
-      <PageBreadcrumb
-        items={[{ title: "Direktori Data", href: "/directories" }]}
-      />
-      <PlaceholderSection title="Direktori" />
-    </>
-  );
+  const { id } = await params;
+  const directory = findSampleDirectory(id);
+  if (!directory) notFound();
+  const base = `/directories/${encodeURIComponent(directory.id)}`;
+  redirect(directory.dataset ? `${base}/analysis` : `${base}/import`);
 }

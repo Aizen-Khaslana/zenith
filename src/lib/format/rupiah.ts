@@ -14,3 +14,25 @@ export function formatRupiah(value: number): string {
     .replace(DIGIT_GROUP, THOUSANDS_SEPARATOR);
   return value < 0 ? `-Rp${digits}` : `Rp${digits}`;
 }
+
+// Label sumbu grafik: ringkas dan tidak pasti, bukan pengganti formatRupiah.
+const THOUSAND = 1_000;
+const MILLION = 1_000_000;
+const MILLION_DECIMALS = 1;
+
+/** Contoh Rp160rb dan Rp1,5jt. */
+export function formatRupiahCompact(value: number): string {
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+  if (abs >= MILLION) {
+    const text = (abs / MILLION)
+      .toFixed(MILLION_DECIMALS)
+      .replace(/\.0$/, "")
+      .replace(".", ",");
+    return `${sign}Rp${text}jt`;
+  }
+  if (abs >= THOUSAND) {
+    return `${sign}Rp${Math.round(abs / THOUSAND)}rb`;
+  }
+  return `${sign}Rp${Math.round(abs)}`;
+}

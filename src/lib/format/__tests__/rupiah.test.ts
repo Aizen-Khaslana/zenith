@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatRupiah } from "../rupiah";
+import { formatRupiah, formatRupiahCompact } from "../rupiah";
 
 // PRD 5.1: format Rp1.337.000, negatif -Rp300.000. Pembulatan oleh pemanggil (7.8).
 describe("formatRupiah", () => {
@@ -36,4 +36,26 @@ describe("formatRupiah", () => {
       expect(() => formatRupiah(value)).toThrow(RangeError);
     },
   );
+});
+
+// Label sumbu grafik: ringkas, bukan nilai pasti.
+describe("formatRupiahCompact", () => {
+  test.each([
+    [0, "Rp0"],
+    [950, "Rp950"],
+    [40_000, "Rp40rb"],
+    [160_000, "Rp160rb"],
+    [95_500, "Rp96rb"],
+    [999_499, "Rp999rb"],
+    [1_000_000, "Rp1jt"],
+    [1_500_000, "Rp1,5jt"],
+    [1_337_000, "Rp1,3jt"],
+    [12_000_000, "Rp12jt"],
+  ])("memformat %p menjadi %p", (value, expected) => {
+    expect(formatRupiahCompact(value)).toBe(expected);
+  });
+
+  test("negatif diberi tanda", () => {
+    expect(formatRupiahCompact(-40_000)).toBe("-Rp40rb");
+  });
 });

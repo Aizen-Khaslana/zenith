@@ -77,3 +77,16 @@ export type BatchDerived = {
 
 /** Hasil lengkap engine untuk disimpan pada impor atau hitung ulang. */
 export type EngineResult = BatchAnalytics & BatchDerived;
+
+/**
+ * Batas aman dan kategori terbebani (PRD 7.6). Dihitung saat dibaca, tidak
+ * disimpan. Engine-nya dibuat WP-05; sampai saat itu diisi data contoh.
+ */
+export type SafeLimit = {
+  /** B_safe dibulatkan ke bawah. null bila S_now ≤ 0. */
+  dailyLimit: number | null;
+  /** H_sisa */
+  remainingDays: number;
+  /** Jenis dengan ρ tertinggi. null bila E = 0. */
+  burdenedTier: ExpenseTier | null;
+};

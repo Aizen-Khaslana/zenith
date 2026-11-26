@@ -7,6 +7,8 @@ import type { BatchAnalytics, BatchDerived } from "./types";
 // Presisi tampilan menurut tabel Bagian 7.8.
 const RUPIAH_DECIMALS = 0;
 const RUNWAY_DECIMALS = 1;
+const PERCENT_DECIMALS = 1;
+const PERCENT = 100;
 const DECIMAL_BASE = 10n;
 
 function ratioHalfUp(
@@ -75,5 +77,58 @@ export function roundRunwayDays({
     BigInt(currentBalance) * BigInt(dayCount),
     BigInt(totalExpense),
     RUNWAY_DECIMALS,
+  );
+}
+
+/**
+ * numerator / denominator dipotong ke arah nol pada `decimals` desimal.
+ * Pembilang boleh negatif (NCF_ratio, PRD 7.8). Hasil nol tidak bertanda.
+ */
+export function truncateRatio(
+  numerator: number,
+  denominator: number,
+  decimals: number,
+): number {
+  assertSafeInteger(numerator, "Pembilang");
+  assertSafeInteger(denominator, "Penyebut");
+  assertSafeInteger(decimals, "Jumlah desimal");
+  if (denominator <= 0) throw new RangeError("Penyebut harus lebih dari 0");
+  if (decimals < 0) throw new RangeError("Jumlah desimal tidak boleh negatif");
+  const scale = DECIMAL_BASE ** BigInt(decimals);
+  // Pembagian BigInt sudah memotong ke arah nol.
+  const scaled = (BigInt(numerator) * scale) / BigInt(denominator);
+  const result = Number(scaled) / Number(scale);
+  return result === 0 ? 0 : result;
+}
+
+/**
+ * NCF_ratio dalam persen, satu desimal, dipotong ke arah nol (PRD 7.8).
+ * null bila I_total = 0 (rasio tidak tersedia, PRD 7.2).
+ */
+export function roundNcfPercent({
+  totalIncome,
+  totalExpense,
+}: Pick<BatchAnalytics, "totalIncome" | "totalExpense">): number | null {
+  if (totalIncome === 0) return null;
+  return truncateRatio(
+    (totalIncome - totalExpense) * PERCENT,
+    totalIncome,
+    PERCENT_DECIMALS,
+  );
+}
+
+/**
+ * ρ = E_jenis / E dalam persen, satu desimal, setengah ke atas (PRD 7.8).
+ * null bila E = 0.
+ */
+export function roundAllocationPercent(
+  tierExpense: number,
+  totalExpense: number,
+): number | null {
+  if (totalExpense === 0) return null;
+  return roundHalfUpRatio(
+    tierExpense * PERCENT,
+    totalExpense,
+    PERCENT_DECIMALS,
   );
 }

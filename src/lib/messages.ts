@@ -7,6 +7,11 @@ export const AUTH_MESSAGES = {
   "A-02": "Keluar tidak berhasil. Silakan coba lagi.",
 } as const;
 
+/** Kesalahan validasi tanpa nomor baris (Lampiran B). */
+export const VALIDATION_MESSAGES = {
+  "V-16": "Nama direktori wajib diisi, maksimal 100 karakter.",
+} as const;
+
 /** Peringatan non-blokir. {D_max} ditulis sebagai tanggal panjang (K-70). */
 export const WARNING_MESSAGES = {
   "W-01": ({ dMax }: { dMax: string }) =>

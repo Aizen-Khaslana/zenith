@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { roundBurnRate, roundHalfUpRatio, roundRunwayDays } from "../rounding";
+import {
+  roundAllocationPercent,
+  roundBurnRate,
+  roundHalfUpRatio,
+  roundNcfPercent,
+  roundRunwayDays,
+  truncateRatio,
+} from "../rounding";
 
 // PRD 7.8: B dan R dibulatkan setengah ke atas untuk tampilan. Pembulatan
 // dihitung dari pecahan bilangan bulat, sehingga hasil kasus seri tidak
@@ -106,5 +113,70 @@ describe("roundRunwayDays", () => {
         dayCount: 4,
       }),
     ).toBeNull();
+  });
+});
+
+// PRD 7.8: NCF_ratio dipotong ke arah nol (agar 19,999% tidak tampil 20,0%).
+describe("truncateRatio", () => {
+  test.each([
+    [236, 10, 1, 23.6],
+    [199_999, 10_000, 1, 19.9], // 19,9999 tidak menjadi 20,0
+    [-300, 10, 1, -30],
+    [-1, 3, 1, -0.3], // -0,333 dipotong ke arah nol
+    [-1, 30, 1, 0], // -0,033 menjadi 0
+    [0, 7, 1, 0],
+    [5, 1, 0, 5],
+  ])("%p / %p dengan %p desimal = %p", (num, den, decimals, expected) => {
+    expect(truncateRatio(num, den, decimals)).toBe(expected);
+  });
+
+  test("hasil nol tidak bertanda negatif", () => {
+    expect(Object.is(truncateRatio(-1, 30, 1), -0)).toBe(false);
+  });
+
+  test.each([
+    ["penyebut nol", 1, 0, 1],
+    ["pembilang pecahan", 1.5, 2, 1],
+    ["desimal negatif", 1, 2, -1],
+  ])("menolak %s", (_name, num, den, decimals) => {
+    expect(() => truncateRatio(num, den, decimals)).toThrow(RangeError);
+  });
+});
+
+describe("roundNcfPercent", () => {
+  test.each([
+    [1_750_000, 1_337_000, 23.6], // D-01
+    [1_000_000, 1_300_000, -30], // D-02
+    [300_000, 300_000, 0], // D-07
+    [1_500_000, 0, 100], // D-04
+    [1_000_000, 800_000, 20], // D-15
+    [1_000_000, 800_001, 19.9], // D-15(b)
+    [100_000, 80_001, 19.9], // AC-02.5
+    [1_000_000, 850_000, 15], // D-16
+  ])("I %p, E %p = %p%", (totalIncome, totalExpense, expected) => {
+    expect(roundNcfPercent({ totalIncome, totalExpense })).toBe(expected);
+  });
+
+  test("I_total = 0: tidak tersedia (D-03)", () => {
+    expect(
+      roundNcfPercent({ totalIncome: 0, totalExpense: 300_000 }),
+    ).toBeNull();
+  });
+});
+
+// PRD 7.8: ρ satu desimal, setengah ke atas.
+describe("roundAllocationPercent", () => {
+  test.each([
+    [463_000, 1_337_000, 34.6], // D-01 Primer
+    [215_000, 1_337_000, 16.1], // D-01 Sekunder
+    [659_000, 1_337_000, 49.3], // D-01 Tersier
+    [1, 2_000, 0.1], // 0,05 seri ke atas
+    [0, 1_337_000, 0],
+  ])("%p dari %p = %p%", (tier, total, expected) => {
+    expect(roundAllocationPercent(tier, total)).toBe(expected);
+  });
+
+  test("E = 0: tidak tersedia (D-04)", () => {
+    expect(roundAllocationPercent(0, 0)).toBeNull();
   });
 });

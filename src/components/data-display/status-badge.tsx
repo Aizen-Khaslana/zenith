@@ -1,6 +1,7 @@
+import type { HealthStatus } from "@/lib/domain/enums";
 import { cn } from "@/lib/utils";
 
-export type HealthStatus = "SEHAT" | "RAWAN" | "KRITIS";
+export type { HealthStatus };
 
 const STYLES: Record<HealthStatus, { badge: string; dot: string }> = {
   SEHAT: {

@@ -1,20 +1,26 @@
+import { notFound, redirect } from "next/navigation";
+
+import { directoryCrumbs } from "@/app/_components/directories/directory-crumbs";
 import { PlaceholderSection } from "@/app/_components/placeholder/placeholder-section";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
+import { findSampleDirectory } from "@/lib/sample/directories";
 import { requireSession } from "@/server/better-auth/require-session";
 
-// Nama direktori belum tersedia sampai WP-04 (directory.get), sehingga
-// segmen {nama direktori} dilewati, bukan diisi nama karangan atau id.
+type PageProps = { params: Promise<{ id: string }> };
 
-export default async function Page() {
+// SEMENTARA (K-88): direktori dari data contoh. Direktori kosong diarahkan ke
+// impor (PRD 5.0, AC-01.16). Isi halaman dibuat pada WP fiturnya.
+export default async function Page({ params }: PageProps) {
   await requireSession();
+  const { id } = await params;
+  const directory = findSampleDirectory(id);
+  if (!directory) notFound();
+  if (!directory.dataset) {
+    redirect(`/directories/${encodeURIComponent(directory.id)}/import`);
+  }
   return (
     <>
-      <PageBreadcrumb
-        items={[
-          { title: "Direktori Data", href: "/directories" },
-          { title: "Simulasi Skenario" },
-        ]}
-      />
+      <PageBreadcrumb items={directoryCrumbs(directory, "Simulasi Skenario")} />
       <PlaceholderSection title="Simulasi Skenario" />
     </>
   );
