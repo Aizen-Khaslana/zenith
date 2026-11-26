@@ -18,9 +18,8 @@ const LAMPIRAN_C = {
   SHORT_PERIOD_DAYS: 28,
   HORIZON_DAYS: 365,
   MIN_REMAINING_DAYS: 7,
-  ETA_TENTHS: [0, 1, 3, 5],
-  ETA_TENTHS_DISPLAYED: [1, 3, 5],
-  SAVING_PERIOD_DAYS: 30,
+  MAX_CUT_PERCENT: 50,
+  MAX_TARGET_DAYS: 1_825,
   HEALTHY_RATIO_PERCENT: 20,
   MAX_DIRECTORIES_PER_USER: 10,
   MAX_DIRECTORY_NAME_LENGTH: 100,
@@ -72,9 +71,10 @@ describe("konstanta Lampiran C", () => {
     );
   });
 
-  test("skenario yang ditampilkan adalah bagian dari skenario engine", () => {
-    for (const k of constants.ETA_TENTHS_DISPLAYED) {
-      expect(constants.ETA_TENTHS).toContain(k);
-    }
-  });
+  test.each(["ETA_TENTHS", "ETA_TENTHS_DISPLAYED", "SAVING_PERIOD_DAYS"])(
+    "%s sudah dihapus (K-83)",
+    (name) => {
+      expect(constants).not.toHaveProperty(name);
+    },
+  );
 });

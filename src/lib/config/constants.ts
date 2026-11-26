@@ -38,12 +38,10 @@ export const SHORT_PERIOD_DAYS = 28;
 export const HORIZON_DAYS = 365;
 /** Sisa hari minimal sebelum H_sisa ditambah bulan berikutnya (7.6, K-06). */
 export const MIN_REMAINING_DAYS = 7;
-/** η simulator dalam satuan persepuluhan (7.7, K-07). */
-export const ETA_TENTHS = [0, 1, 3, 5] as const;
-/** η yang ditampilkan di antarmuka. η = 0 hanya pembanding (K-32). */
-export const ETA_TENTHS_DISPLAYED = [1, 3, 5] as const;
-/** Panjang periode sisihan simulator dalam hari (7.7). */
-export const SAVING_PERIOD_DAYS = 30;
+/** Pemangkasan tersier maksimal pada simulasi dalam persen, M (7.7, K-80). */
+export const MAX_CUT_PERCENT = 50;
+/** Target hari maksimal pada simulasi, juga batas perkiraan hari (5.5, K-79). */
+export const MAX_TARGET_DAYS = 1_825;
 /** Ambang SEHAT dalam persen: 5 × (I - E) ≥ I (7.2). */
 export const HEALTHY_RATIO_PERCENT = 20;
 
