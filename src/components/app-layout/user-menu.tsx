@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import { BookOpenIcon, LogOutIcon } from "lucide-react";
+import Link from "next/link";
 import { useState, type ReactElement } from "react";
 import { toast } from "sonner";
 
@@ -21,13 +22,12 @@ export type AppUser = { name: string; email: string };
 
 type UserMenuProps = {
   user: AppUser;
-  /** Elemen pemicu. Header dan footer sidebar memakai pemicu berbeda. */
   trigger: ReactElement;
   side?: "top" | "bottom" | "right";
   align?: "start" | "end";
 };
 
-/** Menu pengguna berisi Keluar (PRD 5.8, AC-06.10). */
+/** Popover profil: Tentang Zenith & Panduan + Keluar Akun (Master Spec Bagian 1). */
 export function UserMenu({
   user,
   trigger,
@@ -44,7 +44,6 @@ export function UserMenu({
       toast.error(AUTH_MESSAGES["A-02"]);
       return;
     }
-    // Muat ulang penuh agar cache klien dan sesi lama tidak tersisa.
     window.location.assign("/login");
   }
 
@@ -68,13 +67,18 @@ export function UserMenu({
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/about" />}>
+          <BookOpenIcon />
+          Tentang Zenith &amp; Panduan
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
           disabled={pending}
           onClick={handleSignOut}
         >
           <LogOutIcon />
-          {pending ? "Memproses..." : "Keluar"}
+          {pending ? "Memproses..." : "Keluar Akun"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

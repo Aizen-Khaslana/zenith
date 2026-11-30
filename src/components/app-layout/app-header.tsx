@@ -32,7 +32,7 @@ export function AppHeader({ user }: { user: AppUser }) {
   const { items } = useBreadcrumb();
 
   return (
-    <header className="bg-card sticky top-0 z-10 flex h-19 shrink-0 items-center gap-2 px-4 md:px-8">
+    <header className="bg-card/90 border-border/70 sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b px-4 backdrop-blur-md md:px-8">
       <Button
         type="button"
         variant="ghost"
@@ -78,19 +78,24 @@ export function AppHeader({ user }: { user: AppUser }) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <UserMenu
-        user={user}
-        trigger={
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-foreground -mr-2 h-9 max-w-48 gap-1 px-2 text-[13px] font-semibold"
-          >
-            <span className="truncate">{user.name}</span>
-            <ChevronDownIcon aria-hidden="true" className="size-3" />
-          </Button>
-        }
-      />
+      <div className="md:hidden">
+        <UserMenu
+          user={user}
+          trigger={
+            <Button
+              type="button"
+              variant="outline"
+              className="border-border/80 bg-background/70 hover:bg-muted text-foreground h-9 max-w-40 gap-1.5 rounded-full px-3 text-xs font-semibold shadow-2xs"
+            >
+              <span className="truncate">{user.name}</span>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="size-3.5 opacity-70"
+              />
+            </Button>
+          }
+        />
+      </div>
     </header>
   );
 }

@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 import { StatCard } from "./stat-card";
 
 const STATUS_TEXT: Record<HealthStatus, string> = {
-  SEHAT: "text-status-sehat",
-  RAWAN: "text-status-rawan",
-  KRITIS: "text-status-kritis",
+  HEALTHY: "text-status-sehat",
+  CAUTION: "text-status-rawan",
+  CRITICAL: "text-status-kritis",
 };
 
 type HealthStatusCardProps = {

@@ -1,0 +1,119 @@
+import { PlusIcon, UploadIcon } from "lucide-react";
+import Link from "next/link";
+
+import { DirectoryGrid } from "@/app/_components/direktori/directory-grid";
+import { PageBreadcrumb } from "@/components/page-breadcrumb";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { requireSession } from "@/server/better-auth/require-session";
+import { db } from "@/server/db";
+import { listUserDirectories } from "@/server/services/directory-service";
+
+export default async function DirektoriDataPage() {
+  const session = await requireSession();
+  const dirs = await listUserDirectories(db, session.user.id);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageBreadcrumb items={[{ title: "Direktori data" }]} />
+      <PageHeader
+        title="Direktori data"
+        description="Kelola folder dataset keuangan Anda. Klik kartu untuk langsung membuka Dashboard."
+        action={
+          dirs.length > 0 ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/direktori-data/sheets" />}
+              className="gap-1.5 rounded-sm text-[13px] font-semibold"
+            >
+              <PlusIcon className="size-4" />
+              Sheets Baru
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {dirs.length === 0 ? (
+        <section className="bg-card border-border flex flex-col gap-6 rounded-xl border p-8">
+          <div className="max-w-lg space-y-1.5">
+            <h2 className="text-lg font-semibold">
+              Mulai dalam 3 langkah mudah
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Belum ada dataset keuangan tersimpan. Buat dataset pertama Anda
+              untuk membuka diagnosis Dashboard dan Simulasi Skenario.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <div className="bg-muted/50 rounded-lg p-4">
+              <span className="text-xs font-bold text-emerald-700">
+                LANGKAH 1
+              </span>
+              <p className="mt-1 text-sm font-semibold">Buka Sheets Baru</p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Beri nama dataset dan pilih tema kartu sesuai kebutuhan Anda.
+              </p>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-4">
+              <span className="text-xs font-bold text-emerald-700">
+                LANGKAH 2
+              </span>
+              <p className="mt-1 text-sm font-semibold">
+                Isi Manual atau Unggah
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Ketik langsung di editor Spreadsheet atau unggah berkas
+                Excel/CSV.
+              </p>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-4">
+              <span className="text-xs font-bold text-emerald-700">
+                LANGKAH 3
+              </span>
+              <p className="mt-1 text-sm font-semibold">
+                Analisis &amp; Simulasi
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Lihat status kesehatan, deteksi boncos, runway, dan simulasi
+                target.
+              </p>
+            </div>
+          </div>
+          <div>
+            <Button
+              nativeButton={false}
+              render={<Link href="/direktori-data/sheets" />}
+              className="gap-2 rounded-sm"
+            >
+              <UploadIcon className="size-4" />
+              Buat Sheets Pertama
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <DirectoryGrid
+          items={dirs.map((d) => ({
+            id: d.id,
+            name: d.name,
+            updatedAtIso: d.updatedAt.toISOString(),
+            batch: d.batch
+              ? {
+                  fileName: d.batch.fileName,
+                  cardTheme: d.batch.cardTheme,
+                  rowCount: d.batch.rowCount,
+                  periodStart: d.batch.periodStart,
+                  periodEnd: d.batch.periodEnd,
+                }
+              : null,
+            analytics: d.analytics
+              ? {
+                  healthStatus: d.analytics.healthStatus,
+                  currentBalance: d.analytics.currentBalance,
+                }
+              : null,
+          }))}
+        />
+      )}
+    </div>
+  );
+}

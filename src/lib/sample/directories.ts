@@ -44,7 +44,7 @@ const d01Analytics: EngineResult = {
   // Lampiran D D-01: NCF 23,6% SEHAT, ρ 34,6; 16,1; 49,3.
   ncfRatio:
     (d01Basics.totalIncome - d01Basics.totalExpense) / d01Basics.totalIncome,
-  healthStatus: "SEHAT",
+  healthStatus: "HEALTHY",
   ratioPrimer: d01Basics.expensePrimer / d01Basics.totalExpense,
   ratioSekunder: d01Basics.expenseSekunder / d01Basics.totalExpense,
   ratioTersier: d01Basics.expenseTersier / d01Basics.totalExpense,
@@ -53,6 +53,8 @@ const d01Analytics: EngineResult = {
   slopeM: 4_885.71,
   interceptC: 58_857.14,
   depletionDate: "2026-11-19",
+  isSaldoSekarat: false,
+  sekaratReason: null,
 };
 
 // Lampiran D: pengeluaran harian D-01 untuk t = 1 sampai 14.

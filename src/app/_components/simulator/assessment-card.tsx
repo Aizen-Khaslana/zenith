@@ -11,15 +11,15 @@ import { cn } from "@/lib/utils";
 import type { Assessment } from "./simulation-view";
 
 const TONE: Record<HealthStatus, { box: string; icon: LucideIcon }> = {
-  SEHAT: {
+  HEALTHY: {
     box: "bg-status-sehat-soft text-status-sehat border-status-sehat/30",
     icon: CircleCheckIcon,
   },
-  RAWAN: {
+  CAUTION: {
     box: "bg-status-rawan-soft text-status-rawan border-status-rawan/30",
     icon: TriangleAlertIcon,
   },
-  KRITIS: {
+  CRITICAL: {
     box: "bg-status-kritis-soft text-status-kritis border-status-kritis/30",
     icon: CircleXIcon,
   },

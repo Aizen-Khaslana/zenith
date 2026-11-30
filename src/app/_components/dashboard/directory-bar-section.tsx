@@ -2,6 +2,7 @@
 
 import { CheckIcon, ChevronDownIcon, FolderIcon } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import {
   DropdownMenu,
@@ -25,6 +26,8 @@ type DirectoryBarSectionProps = {
   options?: DirectoryOption[];
   /** Pengganti teks periode dan jumlah transaksi. */
   detail?: string;
+  /** Rute tujuan saat ganti direktori (default: pathname saat ini). */
+  basePath?: string;
 };
 
 /** Bar direktori aktif dan dropdown Ganti direktori (PRD 5.3). */
@@ -32,7 +35,10 @@ export function DirectoryBarSection({
   active,
   options,
   detail,
+  basePath,
 }: DirectoryBarSectionProps) {
+  const pathname = usePathname();
+  const targetPath = basePath ?? pathname;
   return (
     <section className="bg-accent text-accent-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl px-5 py-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -57,7 +63,7 @@ export function DirectoryBarSection({
                   key={option.id}
                   render={
                     <Link
-                      href={`/dashboard?dir=${encodeURIComponent(option.id)}`}
+                      href={`${targetPath}?dir=${encodeURIComponent(option.id)}`}
                     />
                   }
                 >

@@ -68,7 +68,7 @@ export function simulate(input: SimulationEngineInput): SimulationResult {
     throw new RangeError(`S_now tidak valid: ${currentBalance}`);
   }
 
-  const caution = healthStatus === "RAWAN" || healthStatus === "KRITIS";
+  const caution = healthStatus === "CAUTION" || healthStatus === "CRITICAL";
   const P = big(targetAmount);
   const T = big(targetDays);
   const S = big(currentBalance);

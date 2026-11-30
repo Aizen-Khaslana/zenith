@@ -1,8 +1,9 @@
 "use client";
 
 import {
+  Bar,
   CartesianGrid,
-  LineChart,
+  ComposedChart,
   Line,
   ReferenceLine,
   ResponsiveContainer,
@@ -185,7 +186,7 @@ export function ExpenseTrendChart({
       </ul>
       <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart
+          <ComposedChart
             data={points}
             margin={{ top: 16, right: 8, bottom: 0, left: 0 }}
           >
@@ -208,30 +209,32 @@ export function ExpenseTrendChart({
             />
             <Tooltip
               content={ChartTooltip}
-              cursor={{ stroke: "var(--color-border)" }}
+              cursor={{ fill: "var(--color-muted)", opacity: 0.35 }}
             />
-            {visible.map((s) => (
-              <Line
-                key={s.key}
-                dataKey={s.key}
-                stroke={s.stroke}
-                strokeWidth={s.strokeWidth}
-                strokeDasharray={s.dash}
-                dot={
-                  s.dot
-                    ? {
-                        r: DOT_RADIUS,
-                        fill: "var(--color-card)",
-                        stroke: s.stroke,
-                        strokeWidth: s.strokeWidth,
-                      }
-                    : false
-                }
-                activeDot={s.dot ? { r: DOT_RADIUS + 1 } : false}
-                connectNulls={false}
+            {visible.some((s) => s.key === "actual") ? (
+              <Bar
+                dataKey="actual"
+                fill="var(--color-chart-2)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={20}
                 isAnimationActive={false}
               />
-            ))}
+            ) : null}
+            {visible
+              .filter((s) => s.key !== "actual")
+              .map((s) => (
+                <Line
+                  key={s.key}
+                  dataKey={s.key}
+                  stroke={s.stroke}
+                  strokeWidth={s.strokeWidth}
+                  strokeDasharray={s.dash}
+                  dot={false}
+                  activeDot={{ r: DOT_RADIUS + 1 }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              ))}
             {depletionDate ? (
               <ReferenceLine
                 x={depletionDate}
@@ -245,7 +248,7 @@ export function ExpenseTrendChart({
                 }}
               />
             ) : null}
-          </LineChart>
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </div>

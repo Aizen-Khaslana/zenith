@@ -8,11 +8,26 @@ export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export const EXPENSE_TIERS = ["PRIMER", "SEKUNDER", "TERSIER"] as const;
 export type ExpenseTier = (typeof EXPENSE_TIERS)[number];
 
+export const INCOME_SOURCES = ["INTERNAL", "EKSTERNAL"] as const;
+export type IncomeSource = (typeof INCOME_SOURCES)[number];
+
 export const FILE_TYPES = ["XLSX", "XLS", "CSV", "MANUAL"] as const;
 export type FileType = (typeof FILE_TYPES)[number];
 
+export const CARD_THEMES = [
+  "daily",
+  "school",
+  "family",
+  "job",
+  "hobby",
+  "travel",
+  "savings",
+  "event",
+] as const;
+export type CardTheme = (typeof CARD_THEMES)[number];
+
 // Status hasil engine (PRD 7.2, 7.3, 7.4), kolom batch_analytics.
-export const HEALTH_STATUSES = ["SEHAT", "RAWAN", "KRITIS"] as const;
+export const HEALTH_STATUSES = ["HEALTHY", "CAUTION", "CRITICAL"] as const;
 export type HealthStatus = (typeof HEALTH_STATUSES)[number];
 
 export const RUNWAY_STATUSES = ["NORMAL", "TIDAK_TERHINGGA", "HABIS"] as const;
