@@ -155,10 +155,10 @@ describe("S-08 dan S-09: batas tepat pola saat ini", () => {
 });
 
 describe("caution dan validasi masukan", () => {
-  test("caution false untuk SEHAT, true untuk RAWAN", () => {
+  test("caution false untuk HEALTHY, true untuk CAUTION", () => {
     expect(run("S-02").caution).toBe(false);
     expect(
-      simulate({ ...inputOf("S-02"), healthStatus: "RAWAN" }).caution,
+      simulate({ ...inputOf("S-02"), healthStatus: "CAUTION" }).caution,
     ).toBe(true);
   });
 
@@ -183,7 +183,7 @@ describe("caution dan validasi masukan", () => {
       expenseTersier: 0,
       currentBalance: 0,
       dayCount: 1,
-      healthStatus: "SEHAT",
+      healthStatus: "HEALTHY",
       targetAmount: 999_999_999,
       targetDays: 1_825,
     });

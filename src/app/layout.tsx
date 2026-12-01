@@ -10,7 +10,6 @@ import { TRPCReactProvider } from "@/trpc/react";
 export const metadata: Metadata = {
   title: "Zenith",
   description: "Pengecekan kesehatan cashflow mahasiswa",
-  icons: [{ rel: "icon", url: "/favicon.ico" }],
 };
 
 // Satu-satunya tempat nama font ditulis di luar globals.css (PRD 5.8).

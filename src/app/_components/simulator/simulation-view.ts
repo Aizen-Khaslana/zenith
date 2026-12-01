@@ -27,9 +27,9 @@ const VERDICT_VIEW: Record<
   SimulationVerdict,
   { label: string; tone: HealthStatus }
 > = {
-  REALISTIS: { label: "Realistis", tone: "SEHAT" },
-  PERLU_HEMAT: { label: "Bisa dengan penghematan", tone: "RAWAN" },
-  TIDAK_REALISTIS: { label: "Tidak realistis", tone: "KRITIS" },
+  REALISTIS: { label: "Realistis", tone: "HEALTHY" },
+  PERLU_HEMAT: { label: "Bisa dengan penghematan", tone: "CAUTION" },
+  TIDAK_REALISTIS: { label: "Tidak realistis", tone: "CRITICAL" },
 };
 
 /** g ≤ 0 ditulis tanpa angka negatif (butir 7). */

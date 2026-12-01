@@ -47,6 +47,20 @@ export const importBatches = sqliteTable(
     fileType: text("file_type", {
       enum: ["XLSX", "XLS", "CSV", "MANUAL"],
     }).notNull(),
+    cardTheme: text("card_theme", {
+      enum: [
+        "daily",
+        "school",
+        "family",
+        "job",
+        "hobby",
+        "travel",
+        "savings",
+        "event",
+      ],
+    })
+      .notNull()
+      .default("daily"),
     rowCount: integer("row_count").notNull(),
     openingBalance: integer("opening_balance").notNull().default(0),
     periodStart: text("period_start").notNull(),
@@ -82,6 +96,9 @@ export const transactions = sqliteTable(
     expenseTier: text("expense_tier", {
       enum: ["PRIMER", "SEKUNDER", "TERSIER"],
     }),
+    incomeSource: text("income_source", {
+      enum: ["INTERNAL", "EKSTERNAL"],
+    }),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -102,6 +119,14 @@ export const transactions = sqliteTable(
       "transactions_tier_presence_chk",
       sql`(${t.type} = 'PENGELUARAN') = (${t.expenseTier} IS NOT NULL)`,
     ),
+    check(
+      "transactions_income_source_chk",
+      sql`${t.incomeSource} IS NULL OR ${t.incomeSource} IN ('INTERNAL','EKSTERNAL')`,
+    ),
+    check(
+      "transactions_income_source_presence_chk",
+      sql`${t.type} = 'PEMASUKAN' OR ${t.incomeSource} IS NULL`,
+    ),
   ],
 );
 
@@ -119,7 +144,7 @@ export const batchAnalytics = sqliteTable(
     currentBalance: integer("current_balance").notNull(),
     ncfRatio: real("ncf_ratio"),
     healthStatus: text("health_status", {
-      enum: ["SEHAT", "RAWAN", "KRITIS"],
+      enum: ["HEALTHY", "CAUTION", "CRITICAL"],
     }).notNull(),
     ratioPrimer: real("ratio_primer"),
     ratioSekunder: real("ratio_sekunder"),
@@ -141,6 +166,10 @@ export const batchAnalytics = sqliteTable(
     slopeM: real("slope_m"),
     interceptC: real("intercept_c"),
     depletionDate: text("depletion_date"), // terisi bila DIPREDIKSI atau ESTIMASI_RATA_RATA
+    isSaldoSekarat: integer("is_saldo_sekarat", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    sekaratReason: text("sekarat_reason"),
   },
   (t) => [
     check(
@@ -149,7 +178,7 @@ export const batchAnalytics = sqliteTable(
     ),
     check(
       "batch_analytics_health_chk",
-      sql`${t.healthStatus} IN ('SEHAT','RAWAN','KRITIS')`,
+      sql`${t.healthStatus} IN ('HEALTHY','CAUTION','CRITICAL')`,
     ),
   ],
 );

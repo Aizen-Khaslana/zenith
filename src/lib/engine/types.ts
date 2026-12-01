@@ -5,6 +5,7 @@
 import type {
   ExpenseTier,
   HealthStatus,
+  IncomeSource,
   RegressionStatus,
   RunwayStatus,
   SimulationVerdict,
@@ -20,6 +21,8 @@ export type EngineTransaction = {
   type: TransactionType;
   /** null untuk PEMASUKAN, terisi untuk PENGELUARAN. */
   expense_tier: ExpenseTier | null;
+  /** Opsional untuk PEMASUKAN ('INTERNAL' | 'EKSTERNAL'), null untuk PENGELUARAN. */
+  income_source?: IncomeSource | null;
 };
 
 export type EngineInput = {
@@ -61,6 +64,10 @@ export type BatchAnalytics = {
   interceptC: number | null;
   /** YYYY-MM-DD, terisi bila DIPREDIKSI atau ESTIMASI_RATA_RATA. */
   depletionDate: string | null;
+  /** True bila S_now masuk range Saldo Sekarat. */
+  isSaldoSekarat: boolean;
+  /** Penjelasan pemicu Saldo Sekarat, null bila aman. */
+  sekaratReason: string | null;
 };
 
 /** Kolom import_batches yang dihitung dari transaksi (6.1 ketentuan 2). */

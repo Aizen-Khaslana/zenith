@@ -8,6 +8,27 @@
       "when": 1795623980805,
       "tag": "0000_fresh_lifeguard",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796070741873,
+      "tag": "0001_gray_revanche",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796071026965,
+      "tag": "0002_orange_tiger_shark",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796074309660,
+      "tag": "0003_black_karma",
+      "breakpoints": true
     }
   ]
 }

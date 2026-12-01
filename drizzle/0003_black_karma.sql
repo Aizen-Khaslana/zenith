@@ -1,0 +1,1 @@
+ALTER TABLE `import_batches` ADD `card_theme` text DEFAULT 'daily' NOT NULL;

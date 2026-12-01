@@ -22,11 +22,7 @@ const createContext = cache(async () => {
 });
 
 const getQueryClient = cache(createQueryClient);
-// TODO: hapus saat router pertama ditambahkan ke appRouter. Cast sementara ini
-// hanya ada karena appRouter masih kosong pada WP-01, sehingga pemeriksaan
-// generic createHydrationHelpers salah membaca AppRouter sebagai AnyRouter.
-type HydrationCaller = Parameters<typeof createHydrationHelpers<AppRouter>>[0];
-const caller = createCaller(createContext) as unknown as HydrationCaller;
+const caller = createCaller(createContext);
 
 export const { trpc: api, HydrateClient } = createHydrationHelpers<AppRouter>(
   caller,

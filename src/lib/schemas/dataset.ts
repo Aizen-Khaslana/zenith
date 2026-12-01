@@ -19,9 +19,11 @@ import { diffDays, isValidIsoDate } from "@/lib/date/calendar";
 import {
   EXPENSE_TIERS,
   FILE_TYPES,
+  INCOME_SOURCES,
   TRANSACTION_TYPES,
   type ExpenseTier,
   type FileType,
+  type IncomeSource,
   type TransactionType,
 } from "@/lib/domain/enums";
 
@@ -51,6 +53,7 @@ export type TransactionInput = {
   amount: number;
   type: TransactionType;
   expense_tier: ExpenseTier | null;
+  income_source?: IncomeSource | null;
 };
 
 export type DatasetPayload = {
@@ -133,6 +136,19 @@ function checkRow(
     fail("V-13", "expense_tier");
   }
 
+  const rawSource = row.income_source;
+  const sourceBlank = isBlank(rawSource);
+  let normalizedSource: IncomeSource | null = null;
+  if (!sourceBlank) {
+    if (type === "PENGELUARAN") {
+      fail("V-12", "income_source");
+    } else if (isMember(INCOME_SOURCES, rawSource)) {
+      normalizedSource = rawSource;
+    } else {
+      fail("V-13", "income_source");
+    }
+  }
+
   if (!ok) return null;
   return {
     date: date as string,
@@ -140,6 +156,7 @@ function checkRow(
     amount: amount as number,
     type: type as TransactionType,
     expense_tier: tierBlank ? null : (tier as ExpenseTier),
+    ...(normalizedSource ? { income_source: normalizedSource } : {}),
   };
 }
 

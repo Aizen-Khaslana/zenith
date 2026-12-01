@@ -85,7 +85,7 @@ describe("dataset D-01", () => {
   });
 
   test("status, rasio, dan alokasi sesuai Lampiran D", () => {
-    expect(a.healthStatus).toBe("SEHAT");
+    expect(a.healthStatus).toBe("HEALTHY");
     expect(roundNcfPercent(a)).toBe(23.6);
     expect(
       [a.expensePrimer, a.expenseSekunder, a.expenseTersier].map((t) =>

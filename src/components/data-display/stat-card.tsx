@@ -33,7 +33,7 @@ export function StatCard({
   return (
     <div
       className={cn(
-        "flex min-h-33 flex-col gap-3 rounded-xl border p-6",
+        "flex min-h-33 flex-col gap-3 rounded-xl border p-6 shadow-2xs transition hover:shadow-sm",
         VARIANTS[variant],
         className,
       )}

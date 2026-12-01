@@ -65,7 +65,7 @@ export const analyticsValues = (batchId: string) => ({
   expenseTersier: 10,
   currentBalance: 40,
   ncfRatio: 0.4,
-  healthStatus: "SEHAT" as const,
+  healthStatus: "HEALTHY" as const,
   burnRate: 30,
   runwayStatus: "NORMAL" as const,
   runwayDays: 1.3,

@@ -33,10 +33,10 @@ function resultOf(
 
 describe("buildAssessment", () => {
   test("AC-04.4: sisa kas sudah cukup", () => {
-    const { result } = resultOf("D-01", "SEHAT", 500_000, 60);
+    const { result } = resultOf("D-01", "HEALTHY", 500_000, 60);
     expect(buildAssessment(result)).toEqual({
       label: "Realistis",
-      tone: "SEHAT",
+      tone: "HEALTHY",
       lines: [
         "Target sudah terjangkau dari sisa kas saat ini",
         "Sisa kas setelah membeli: Rp113.000",
@@ -45,10 +45,10 @@ describe("buildAssessment", () => {
   });
 
   test("AC-04.1: Realistis dengan pola saat ini", () => {
-    const { result } = resultOf("D-01", "SEHAT", 2_000_000, 60);
+    const { result } = resultOf("D-01", "HEALTHY", 2_000_000, 60);
     expect(buildAssessment(result)).toEqual({
       label: "Realistis",
-      tone: "SEHAT",
+      tone: "HEALTHY",
       lines: [
         "Kebutuhan per hari: Rp23.117",
         "Sisihan saat ini: Rp29.500 per hari",
@@ -58,10 +58,10 @@ describe("buildAssessment", () => {
   });
 
   test("AC-04.2: Bisa dengan penghematan", () => {
-    const { result } = resultOf("D-01", "SEHAT", 3_000_000, 60);
+    const { result } = resultOf("D-01", "HEALTHY", 3_000_000, 60);
     expect(buildAssessment(result)).toEqual({
       label: "Bisa dengan penghematan",
-      tone: "RAWAN",
+      tone: "CAUTION",
       lines: [
         "Kebutuhan per hari: Rp39.784",
         "Sisihan saat ini: Rp29.500 per hari",
@@ -73,10 +73,10 @@ describe("buildAssessment", () => {
   });
 
   test("AC-04.3: Tidak realistis", () => {
-    const { result } = resultOf("D-01", "SEHAT", 12_000_000, 60);
+    const { result } = resultOf("D-01", "HEALTHY", 12_000_000, 60);
     expect(buildAssessment(result)).toEqual({
       label: "Tidak realistis",
-      tone: "KRITIS",
+      tone: "CRITICAL",
       lines: [
         "Kebutuhan per hari: Rp189.784",
         "Sisihan saat ini: Rp29.500 per hari",
@@ -87,7 +87,7 @@ describe("buildAssessment", () => {
   });
 
   test("AC-04.5: sisihan tidak positif tanpa angka negatif", () => {
-    const { result } = resultOf("D-02", "KRITIS", 1_000_000, 60);
+    const { result } = resultOf("D-02", "CRITICAL", 1_000_000, 60);
     expect(buildAssessment(result).lines).toEqual([
       "Kebutuhan per hari: Rp16.667",
       "Sisihan saat ini: Belum ada sisa untuk disisihkan",
@@ -98,7 +98,7 @@ describe("buildAssessment", () => {
 
   test("perkiraan di atas 1.825 hari", () => {
     // D-01, target 999.999.999 dalam 1.825 hari: perkiraan jauh di atas batas.
-    const { result } = resultOf("D-01", "SEHAT", 999_999_999, 1_825);
+    const { result } = resultOf("D-01", "HEALTHY", 999_999_999, 1_825);
     expect(buildAssessment(result).lines.at(-1)).toBe(
       "Perkiraan: lebih dari 1.825 hari dengan pola saat ini, lebih dari 1.825 hari dengan hemat 50%",
     );
@@ -107,7 +107,7 @@ describe("buildAssessment", () => {
 
 describe("buildStrategies", () => {
   test("AC-04.2: Hemat pada hasil kuning", () => {
-    const { result, expenseTersier } = resultOf("D-01", "SEHAT", 3_000_000, 60);
+    const { result, expenseTersier } = resultOf("D-01", "HEALTHY", 3_000_000, 60);
     const hemat = buildStrategies(result, expenseTersier).find(
       (s) => s.id === "HEMAT",
     );
@@ -123,7 +123,7 @@ describe("buildStrategies", () => {
   test("AC-04.3: keempat strategi pada hasil merah", () => {
     const { result, expenseTersier } = resultOf(
       "D-01",
-      "SEHAT",
+      "HEALTHY",
       12_000_000,
       60,
     );
@@ -144,7 +144,7 @@ describe("buildStrategies", () => {
   test("AC-04.5: strategi tidak tersedia dan tambahan pemasukan", () => {
     const { result, expenseTersier } = resultOf(
       "D-02",
-      "KRITIS",
+      "CRITICAL",
       1_000_000,
       60,
     );
@@ -168,7 +168,7 @@ describe("buildStrategies", () => {
 
   test("tambahan 0 dan baris kedua tersembunyi tanpa tersier", () => {
     // S-03 hemat 50%: tambahan 0.
-    const s03 = resultOf("D-01", "SEHAT", 3_000_000, 60);
+    const s03 = resultOf("D-01", "HEALTHY", 3_000_000, 60);
     const tambah = buildStrategies(s03.result, s03.expenseTersier).find(
       (s) => s.id === "TAMBAH",
     );
@@ -176,7 +176,7 @@ describe("buildStrategies", () => {
       "Tidak perlu tambahan pemasukan dengan hemat 50%",
     );
     // S-09: tanpa pengeluaran tersier.
-    const s09 = resultOf("D-15", "SEHAT", 700_001, 10);
+    const s09 = resultOf("D-15", "HEALTHY", 700_001, 10);
     expect(
       buildStrategies(s09.result, s09.expenseTersier).map((s) => s.second),
     ).toEqual([null, null, null, null]);
@@ -185,7 +185,7 @@ describe("buildStrategies", () => {
 
 describe("defaultStrategy", () => {
   test("kuning memilih Hemat", () => {
-    const { result, expenseTersier } = resultOf("D-01", "SEHAT", 3_000_000, 60);
+    const { result, expenseTersier } = resultOf("D-01", "HEALTHY", 3_000_000, 60);
     expect(
       defaultStrategy(result.verdict, buildStrategies(result, expenseTersier)),
     ).toBe("HEMAT");
@@ -193,7 +193,7 @@ describe("defaultStrategy", () => {
   test("merah memilih Perpanjang waktu bila tersedia", () => {
     const { result, expenseTersier } = resultOf(
       "D-01",
-      "SEHAT",
+      "HEALTHY",
       12_000_000,
       60,
     );
@@ -204,7 +204,7 @@ describe("defaultStrategy", () => {
   test("AC-04.5: merah tanpa Perpanjang dan Turunkan memilih Tambah pemasukan", () => {
     const { result, expenseTersier } = resultOf(
       "D-02",
-      "KRITIS",
+      "CRITICAL",
       1_000_000,
       60,
     );

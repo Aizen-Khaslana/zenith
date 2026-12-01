@@ -9,11 +9,17 @@ import {
   SidebarFooter,
   SidebarHeader,
 } from "@/components/ui/sidebar";
-import { NavHelp, NavMain } from "./nav-main";
+import { NavMain } from "./nav-main";
 import { NavUser } from "./nav-user";
 import { type AppUser } from "./user-menu";
 
-export function AppSidebar({ user }: { user: AppUser }) {
+export function AppSidebar({
+  user,
+  hasDataset,
+}: {
+  user: AppUser;
+  hasDataset: boolean;
+}) {
   return (
     <Sidebar collapsible="icon" className="group-data-[side=left]:border-r-0">
       <SidebarHeader className="px-6 pt-6 pb-0 group-data-[collapsible=icon]:px-2">
@@ -37,10 +43,9 @@ export function AppSidebar({ user }: { user: AppUser }) {
         </Link>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain />
+        <NavMain hasDataset={hasDataset} />
       </SidebarContent>
-      <SidebarFooter className="gap-1.5 px-4 pt-0 pb-17 group-data-[collapsible=icon]:gap-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:pb-4">
-        <NavHelp />
+      <SidebarFooter className="gap-1.5 px-4 pt-0 pb-6 group-data-[collapsible=icon]:gap-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:pb-4">
         <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>

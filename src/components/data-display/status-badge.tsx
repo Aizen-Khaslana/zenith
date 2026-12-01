@@ -4,15 +4,15 @@ import { cn } from "@/lib/utils";
 export type { HealthStatus };
 
 const STYLES: Record<HealthStatus, { badge: string; dot: string }> = {
-  SEHAT: {
+  HEALTHY: {
     badge: "bg-status-sehat-soft text-status-sehat",
     dot: "bg-status-sehat",
   },
-  RAWAN: {
+  CAUTION: {
     badge: "bg-status-rawan-soft text-status-rawan",
     dot: "bg-status-rawan",
   },
-  KRITIS: {
+  CRITICAL: {
     badge: "bg-status-kritis-soft text-status-kritis",
     dot: "bg-status-kritis",
   },
