@@ -818,7 +818,7 @@ export function SheetsEditor({
         </Tabs>
 
         {/* Bilah Ringkasan Gelap Bawah (Sticky) + CTA Simpan */}
-        <section className="bg-primary text-primary-foreground sticky bottom-4 z-20 flex flex-col items-stretch justify-between gap-4 rounded-xl px-5 py-4 shadow-lg sm:flex-row sm:items-center sm:px-6">
+        <section className="bg-primary text-primary-foreground sticky bottom-20 z-20 flex flex-col items-stretch justify-between gap-4 rounded-xl px-5 py-4 shadow-lg sm:flex-row sm:items-center sm:px-6 md:bottom-4">
           <div className="flex flex-wrap items-center gap-6">
             <div>
               <p className="text-panel-muted-foreground text-[11px]">

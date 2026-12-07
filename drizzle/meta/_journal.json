@@ -29,6 +29,13 @@
       "when": 1796074309660,
       "tag": "0003_black_karma",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796633712584,
+      "tag": "0004_free_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

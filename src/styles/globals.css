@@ -118,6 +118,13 @@
   --status-rawan-soft: #fef3c7;
   --status-kritis: #b42318;
   --status-kritis-soft: #fee4e2;
+  --in-oklab: ;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+  }
 }
 
 /* Tidak ada blok .dark: token gelap dibuat dari desain dark mode nanti.
@@ -133,4 +140,88 @@
   html {
     @apply font-sans;
   }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    scale: 1;
+    transition:
+      scale 150ms ease-out,
+      box-shadow 150ms ease-out,
+      background-color 150ms ease-out,
+      border-color 150ms ease-out;
+  }
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active {
+    scale: 0.97;
+  }
+}
+
+@keyframes zenith-enter {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes ekg-draw {
+  from {
+    stroke-dashoffset: 320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zenith-enter {
+    animation: zenith-enter 320ms linear(0, 0.45 15%, 0.95 45%, 1) both;
+  }
+  .zenith-stagger > * {
+    animation: zenith-enter 340ms linear(0, 0.45 15%, 0.95 45%, 1) both;
+  }
+  .zenith-stagger > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .zenith-stagger > *:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .zenith-stagger > *:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .zenith-stagger > *:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .zenith-stagger > *:nth-child(5) {
+    animation-delay: 180ms;
+  }
+  .zenith-stagger > *:nth-child(6) {
+    animation-delay: 225ms;
+  }
+  .zenith-ekg-path {
+    stroke-dasharray: 320;
+    stroke-dashoffset: 0;
+    animation: ekg-draw 900ms ease-out both;
+  }
+}
+
+.zenith-card-interactive {
+  translate: 0 0;
+  scale: 1;
+  box-shadow:
+    0 1px 2px rgb(16 43 32 / 0.04),
+    0 4px 12px rgb(16 43 32 / 0.03);
+  transition:
+    translate 180ms ease-out,
+    box-shadow 180ms ease-out,
+    border-color 180ms ease-out;
+}
+
+.zenith-card-interactive:hover {
+  translate: 0 -2px;
+  box-shadow:
+    0 4px 10px rgb(16 43 32 / 0.06),
+    0 12px 24px rgb(16 43 32 / 0.05);
 }

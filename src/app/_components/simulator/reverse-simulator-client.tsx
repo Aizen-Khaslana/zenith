@@ -5,10 +5,16 @@ import {
   CircleAlertIcon,
   FileDownIcon,
   LockIcon,
+  PlusIcon,
+  ReceiptIcon,
+  SaveIcon,
   SparklesIcon,
+  TargetIcon,
+  Trash2Icon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { NativeSelect } from "@/components/native-select";
@@ -26,12 +32,20 @@ import {
   type ReverseSimulationResult,
 } from "@/lib/engine/reverse-simulation";
 import { downloadSimulationPdf } from "@/lib/export/simulation-pdf";
-import { formatRupiah } from "@/lib/format/rupiah";
+import { formatRupiah, formatRupiahCompact } from "@/lib/format/rupiah";
 import { simulationInputSchema } from "@/lib/schemas/simulation";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 
 const QUICK_DAYS = [20, 35, 60, 90] as const;
+
+export type SavedSimulationItem = {
+  id: string;
+  title: string;
+  scenarioType: ScenarioType;
+  targetAmount: number;
+  targetDays: number;
+};
 
 type ReverseSimulatorProps = {
   directoryId: string;
@@ -48,31 +62,36 @@ type ReverseSimulatorProps = {
     currentBalance: number;
     dayCount: number;
   };
-  initialSimulation: {
-    title: string;
-    scenarioType: ScenarioType;
-    targetAmount: number;
-  } | null;
+  initialSimulations: SavedSimulationItem[];
 };
 
 const VERDICT_META: Record<
   SimulationVerdict,
-  { pillClass: string; label: string; headline: string; sub: string }
+  {
+    pillClass: string;
+    shortLabel: string;
+    label: string;
+    headline: string;
+    sub: string;
+  }
 > = {
   REALISTIS: {
     pillClass: "bg-emerald-50 text-emerald-700",
+    shortLabel: "Realistis",
     label: "Realistis · Tanpa Pemangkasan",
     headline: "Target dapat dicapai dengan surplus arus kas saat ini.",
     sub: "Kebutuhan Primer, Sekunder, dan Tersier Anda tetap aman.",
   },
   PERLU_HEMAT: {
-    pillClass: "bg-emerald-50 text-emerald-700",
+    pillClass: "bg-amber-50 text-amber-800",
+    shortLabel: "Perlu Hemat",
     label: "Realistis · Butuh Penyesuaian",
     headline: "Pangkas pengeluaran fleksibel sesuai resep di samping.",
     sub: "Target dapat dicapai tanpa mengorbankan kebutuhan pokok.",
   },
   TIDAK_REALISTIS: {
     pillClass: "bg-red-50 text-red-700",
+    shortLabel: "Tidak Realistis",
     label: "Tidak Realistis · Perlu Opsi Lain",
     headline: "Target melampaui kapasitas penghematan maksimal saat ini.",
     sub: "Gunakan opsi perpanjang durasi atau tambah pemasukan di bawah.",
@@ -99,7 +118,7 @@ function ProgressRow({
   barColor: string;
 }) {
   return (
-    <div className="space-y-1.5 py-1">
+    <div className="space-y-1.5 py-1.5">
       <div className="flex items-center justify-between text-xs">
         <div>
           <p className="font-semibold">
@@ -118,9 +137,9 @@ function ProgressRow({
           </span>
         )}
       </div>
-      <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
+      <div className="bg-muted h-2.5 w-full overflow-hidden rounded-full">
         <div
-          className={cn("h-full rounded-full transition-all", barColor)}
+          className={cn("h-full rounded-full transition-all duration-300", barColor)}
           style={{ width: `${Math.min(100, Math.max(2, percent))}%` }}
         />
       </div>
@@ -137,52 +156,107 @@ export function ReverseSimulatorClient({
   healthStatus,
   summaryNote,
   base,
-  initialSimulation,
+  initialSimulations,
 }: ReverseSimulatorProps) {
-  const [title, setTitle] = useState(initialSimulation?.title ?? "");
+  const router = useRouter();
+  const [scenarios, setScenarios] =
+    useState<SavedSimulationItem[]>(initialSimulations);
+  const [activeId, setActiveId] = useState<string | null>(
+    initialSimulations[0]?.id ?? null,
+  );
+
+  const first = initialSimulations[0];
+  const [title, setTitle] = useState(first?.title ?? "");
   const [scenarioType, setScenarioType] = useState<ScenarioType>(
-    initialSimulation?.scenarioType ?? "BARANG_IMPIAN",
+    first?.scenarioType ?? "BARANG_IMPIAN",
   );
   const [targetAmount, setTargetAmount] = useState(
-    initialSimulation ? String(initialSimulation.targetAmount) : "",
+    first ? String(first.targetAmount) : "3000000",
   );
-  const [targetDays, setTargetDays] = useState("60");
-  const [outcome, setOutcome] = useState<{
-    title: string;
-    scenarioType: ScenarioType;
-    targetAmount: number;
-    targetDays: number;
-    result: ReverseSimulationResult;
-  } | null>(() => {
-    if (!initialSimulation) return null;
-    return {
-      title: initialSimulation.title,
-      scenarioType: initialSimulation.scenarioType,
-      targetAmount: initialSimulation.targetAmount,
-      targetDays: 60,
-      result: computeReverseSimulation({
-        ...base,
-        targetAmount: initialSimulation.targetAmount,
-        targetDays: 60,
-      }),
-    };
-  });
+  const [targetDays, setTargetDays] = useState(
+    first ? String(first.targetDays) : "60",
+  );
+
+  // Hitung live hasil simulasi setiap kali slider atau input berubah
+  const liveResult = useMemo<ReverseSimulationResult | null>(() => {
+    const amt = Math.floor(Number(targetAmount));
+    const days = Math.floor(Number(targetDays));
+    if (
+      !Number.isFinite(amt) ||
+      !Number.isFinite(days) ||
+      amt < 1 ||
+      days < 1 ||
+      amt > 999_999_999 ||
+      days > 1_825
+    ) {
+      return null;
+    }
+    return computeReverseSimulation({
+      ...base,
+      targetAmount: amt,
+      targetDays: days,
+    });
+  }, [base, targetAmount, targetDays]);
 
   const saveMutation = api.simulation.save.useMutation({
     onSuccess: (res) => {
-      setOutcome({
-        title: res.input.title,
-        scenarioType: res.input.scenarioType,
-        targetAmount: res.input.targetAmount,
-        targetDays: res.input.targetDays,
-        result: res.result,
+      const saved: SavedSimulationItem = {
+        id: res.simulation.id,
+        title: res.simulation.title,
+        scenarioType: res.simulation.scenarioType,
+        targetAmount: res.simulation.targetAmount,
+        targetDays: res.simulation.targetDays,
+      };
+      setScenarios((prev) => {
+        const exists = prev.some((s) => s.id === saved.id);
+        return exists
+          ? prev.map((s) => (s.id === saved.id ? saved : s))
+          : [saved, ...prev];
       });
-      toast.success("Simulasi berhasil dihitung dan disimpan.");
+      setActiveId(saved.id);
+      toast.success("Skenario berhasil disimpan.");
+      router.refresh();
     },
     onError: (err) => toast.error(err.message),
   });
 
-  function handleSubmit(e: FormEvent) {
+  const deleteMutation = api.simulation.delete.useMutation({
+    onSuccess: (_res, vars) => {
+      setScenarios((prev) => {
+        const next = prev.filter((s) => s.id !== vars.simulationId);
+        if (activeId === vars.simulationId) {
+          const fallback = next[0];
+          if (fallback) {
+            selectScenario(fallback);
+          } else {
+            startNewScenario();
+          }
+        }
+        return next;
+      });
+      toast.success("Skenario dihapus.");
+      router.refresh();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  function selectScenario(item: SavedSimulationItem) {
+    setActiveId(item.id);
+    setTitle(item.title);
+    setScenarioType(item.scenarioType);
+    setTargetAmount(String(item.targetAmount));
+    setTargetDays(String(item.targetDays));
+  }
+
+  function startNewScenario() {
+    setActiveId(null);
+    setTitle("");
+    setScenarioType("BARANG_IMPIAN");
+    setTargetAmount("3000000");
+    setTargetDays("60");
+  }
+
+  function handleSave(e: FormEvent) {
     e.preventDefault();
     const parsed = simulationInputSchema.safeParse({
       title,
@@ -197,25 +271,141 @@ export function ReverseSimulatorClient({
 
     saveMutation.mutate({
       directoryId,
+      simulationId: activeId ?? undefined,
       input: parsed.data,
     });
   }
 
+  const parsedAmountNum = Math.max(0, Math.floor(Number(targetAmount) || 0));
+  const parsedDaysNum = Math.max(1, Math.floor(Number(targetDays) || 60));
+
   return (
     <div className="flex flex-col gap-6">
-      {/* Kartu Input Horizontal: Uji Target Anda */}
-      <section className="bg-card border-border rounded-xl border p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Strip Multi-Skenario Tersimpan */}
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold">Uji Target Anda</h2>
+            <h2 className="text-sm font-semibold">
+              Daftar Skenario ({scenarios.length})
+            </h2>
             <p className="text-muted-foreground text-xs">
-              Dihitung dari {directoryName} · Saldo saat ini{" "}
-              {formatRupiah(base.currentBalance)}
+              Bandingkan beberapa target dalam direktori {directoryName}.
             </p>
           </div>
-          {outcome ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={startNewScenario}
+            className="gap-1.5 rounded-sm text-xs font-semibold"
+          >
+            <PlusIcon className="size-3.5" />
+            Skenario Baru
+          </Button>
+        </div>
+
+        {scenarios.length > 0 ? (
+          <div className="zenith-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {scenarios.map((item) => {
+              const isSelected = item.id === activeId;
+              const simRes = computeReverseSimulation({
+                ...base,
+                targetAmount: item.targetAmount,
+                targetDays: item.targetDays,
+              });
+              const meta = VERDICT_META[simRes.verdict];
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => selectScenario(item)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      selectScenario(item);
+                    }
+                  }}
+                  className={cn(
+                    "bg-card zenith-card-interactive relative flex cursor-pointer flex-col gap-2 rounded-xl border p-4 text-left",
+                    isSelected
+                      ? "border-primary ring-primary/25 ring-2"
+                      : "border-border",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="bg-muted flex size-8 items-center justify-center rounded-lg">
+                        {item.scenarioType === "BARANG_IMPIAN" ? (
+                          <TargetIcon className="size-4 text-emerald-700" />
+                        ) : (
+                          <ReceiptIcon className="size-4 text-amber-700" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">
+                          {item.title}
+                        </p>
+                        <p className="text-muted-foreground text-[11px]">
+                          {formatRupiahCompact(item.targetAmount)} ·{" "}
+                          {item.targetDays} hari
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      aria-label={`Hapus skenario ${item.title}`}
+                      disabled={deleteMutation.isPending}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteMutation.mutate({
+                          directoryId,
+                          simulationId: item.id,
+                        });
+                      }}
+                      className="text-muted-foreground hover:text-destructive rounded-md p-1 transition"
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                        meta.pillClass,
+                      )}
+                    >
+                      {meta.shortLabel}
+                    </span>
+                    <span className="text-muted-foreground text-[11px]">
+                      {isSelected ? "Sedang dibuka" : "Klik untuk uji"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
+
+      {/* Kartu Input + Live Sliders */}
+      <section className="bg-card border-border rounded-xl border p-6 shadow-2xs">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">
+              {activeId ? "Edit Skenario Terpilih" : "Uji Target Baru"}
+            </h2>
+            <p className="text-muted-foreground text-xs">
+              Geser slider di bawah untuk melihat simulasi real-time dari{" "}
+              {directoryName} (Saldo: {formatRupiah(base.currentBalance)})
+            </p>
+          </div>
+          {liveResult ? (
             <Button
               type="button"
+              variant="outline"
               size="sm"
               onClick={() =>
                 downloadSimulationPdf({
@@ -224,11 +414,11 @@ export function ReverseSimulatorClient({
                   periodEnd,
                   currentBalance: base.currentBalance,
                   healthStatus,
-                  targetTitle: outcome.title,
-                  scenarioType: outcome.scenarioType,
-                  targetAmount: outcome.targetAmount,
-                  targetDays: outcome.targetDays,
-                  result: outcome.result,
+                  targetTitle: title.trim() || "Simulasi Target",
+                  scenarioType,
+                  targetAmount: parsedAmountNum,
+                  targetDays: parsedDaysNum,
+                  result: liveResult,
                   summaryNote,
                 })
               }
@@ -240,74 +430,121 @@ export function ReverseSimulatorClient({
           ) : null}
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="grid gap-4 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto] md:items-end"
-        >
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sim-title">Nama Target</Label>
-            <Input
-              id="sim-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={60}
-              placeholder="Contoh: Laptop untuk kuliah"
-            />
-          </div>
+        <form onSubmit={handleSave} className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto] md:items-end">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="sim-title">Nama Target</Label>
+              <Input
+                id="sim-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={60}
+                placeholder="Contoh: Laptop untuk kuliah"
+              />
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sim-type">Jenis skenario</Label>
-            <NativeSelect
-              id="sim-type"
-              value={scenarioType}
-              onChange={(e) => setScenarioType(e.target.value as ScenarioType)}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="sim-type">Jenis skenario</Label>
+              <NativeSelect
+                id="sim-type"
+                value={scenarioType}
+                onChange={(e) =>
+                  setScenarioType(e.target.value as ScenarioType)
+                }
+              >
+                {SCENARIO_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t === "BARANG_IMPIAN" ? "Barang Impian" : "Utang"}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="sim-amount">
+                Nominal Target{" "}
+                {parsedAmountNum > 0 ? (
+                  <span className="text-muted-foreground font-normal">
+                    ({formatRupiah(parsedAmountNum)})
+                  </span>
+                ) : null}
+              </Label>
+              <Input
+                id="sim-amount"
+                type="number"
+                min={1}
+                value={targetAmount}
+                onChange={(e) => setTargetAmount(e.target.value)}
+                placeholder="3000000"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="sim-days">Target Durasi (Hari)</Label>
+              <Input
+                id="sim-days"
+                type="number"
+                min={1}
+                max={1825}
+                value={targetDays}
+                onChange={(e) => setTargetDays(e.target.value)}
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={saveMutation.isPending}
+              className="gap-1.5 rounded-sm text-xs font-semibold"
             >
-              {SCENARIO_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t === "BARANG_IMPIAN" ? "Barang Impian" : "Utang"}
-                </option>
-              ))}
-            </NativeSelect>
+              <SaveIcon className="size-3.5" />
+              {saveMutation.isPending
+                ? "Menyimpan..."
+                : activeId
+                  ? "Perbarui Skenario"
+                  : "Simpan Skenario"}
+            </Button>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sim-amount">
-              Nominal Target{" "}
-              {Number(targetAmount) > 0 ? (
-                <span className="text-muted-foreground font-normal">
-                  ({formatRupiah(Math.floor(Number(targetAmount)))})
+          {/* Interactive Live Sliders */}
+          <div className="bg-muted/40 grid gap-5 rounded-xl p-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium">Geser Nominal Target</span>
+                <span className="font-semibold tabular-nums text-emerald-700">
+                  {formatRupiah(parsedAmountNum)}
                 </span>
-              ) : null}
-            </Label>
-            <Input
-              id="sim-amount"
-              type="number"
-              min={1}
-              value={targetAmount}
-              onChange={(e) => setTargetAmount(e.target.value)}
-              placeholder="3000000"
-            />
-          </div>
+              </div>
+              <input
+                type="range"
+                aria-label="Slider nominal target"
+                min={100_000}
+                max={20_000_000}
+                step={50_000}
+                value={Math.min(20_000_000, Math.max(100_000, parsedAmountNum))}
+                onChange={(e) => setTargetAmount(e.target.value)}
+                className="accent-primary h-2 w-full cursor-pointer rounded-lg"
+              />
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="sim-days">Target Durasi (Hari)</Label>
-            <Input
-              id="sim-days"
-              type="number"
-              min={1}
-              max={1825}
-              value={targetDays}
-              onChange={(e) => setTargetDays(e.target.value)}
-            />
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium">Geser Durasi Target</span>
+                <span className="font-semibold tabular-nums text-emerald-700">
+                  {parsedDaysNum} hari
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Slider target durasi"
+                min={7}
+                max={365}
+                step={1}
+                value={Math.min(365, Math.max(7, parsedDaysNum))}
+                onChange={(e) => setTargetDays(e.target.value)}
+                className="accent-primary h-2 w-full cursor-pointer rounded-lg"
+              />
+            </div>
           </div>
-
-          <Button
-            type="submit"
-            disabled={saveMutation.isPending}
-            className="rounded-sm text-xs font-semibold"
-          >
-            {saveMutation.isPending ? "Menghitung..." : "Simulasikan"}
-          </Button>
         </form>
 
         {/* Quick Chips Durasi */}
@@ -333,10 +570,10 @@ export function ReverseSimulatorClient({
         </div>
       </section>
 
-      {outcome ? (
-        <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+      {liveResult ? (
+        <div className="zenith-enter grid gap-5 lg:grid-cols-[1.35fr_1fr]">
           {/* Kiri: Diagnosis Kelayakan */}
-          <section className="bg-card border-border flex flex-col justify-between gap-5 rounded-xl border p-6">
+          <section className="bg-card border-border flex flex-col justify-between gap-5 rounded-xl border p-6 shadow-2xs">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold">Diagnosis Kelayakan</h2>
@@ -344,30 +581,30 @@ export function ReverseSimulatorClient({
               <span
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
-                  VERDICT_META[outcome.result.verdict].pillClass,
+                  VERDICT_META[liveResult.verdict].pillClass,
                 )}
               >
-                {outcome.result.verdict === "REALISTIS" ? (
+                {liveResult.verdict === "REALISTIS" ? (
                   <CheckCircle2Icon className="size-3.5" />
-                ) : outcome.result.verdict === "PERLU_HEMAT" ? (
+                ) : liveResult.verdict === "PERLU_HEMAT" ? (
                   <TriangleAlertIcon className="size-3.5" />
                 ) : (
                   <CircleAlertIcon className="size-3.5" />
                 )}
-                {VERDICT_META[outcome.result.verdict].label}
+                {VERDICT_META[liveResult.verdict].label}
               </span>
 
               <p className="text-foreground text-xl/7 font-bold">
-                {outcome.result.verdict === "PERLU_HEMAT"
-                  ? `Pangkas Tersier ${outcome.result.tersierCutPercent}% (${formatRupiah(outcome.result.tersierCutPerDay)}/hari)${
-                      outcome.result.sekunderCutPercent > 0
-                        ? ` dan Sekunder ${outcome.result.sekunderCutPercent}%`
+                {liveResult.verdict === "PERLU_HEMAT"
+                  ? `Pangkas Tersier ${liveResult.tersierCutPercent}% (${formatRupiah(liveResult.tersierCutPerDay)}/hari)${
+                      liveResult.sekunderCutPercent > 0
+                        ? ` dan Sekunder ${liveResult.sekunderCutPercent}%`
                         : ""
                     }.`
-                  : VERDICT_META[outcome.result.verdict].headline}
+                  : VERDICT_META[liveResult.verdict].headline}
               </p>
               <p className="text-muted-foreground text-xs">
-                {VERDICT_META[outcome.result.verdict].sub}
+                {VERDICT_META[liveResult.verdict].sub}
               </p>
             </div>
 
@@ -378,7 +615,7 @@ export function ReverseSimulatorClient({
                   Sisa dana dibutuhkan
                 </p>
                 <p className="mt-1 text-base font-bold tabular-nums">
-                  {formatRupiah(outcome.result.need)}
+                  {formatRupiah(liveResult.need)}
                 </p>
               </div>
               <div className="bg-muted/50 rounded-lg p-3.5">
@@ -386,7 +623,7 @@ export function ReverseSimulatorClient({
                   Tabungan harian wajib
                 </p>
                 <p className="mt-1 text-base font-bold tabular-nums">
-                  {formatRupiah(Math.ceil(outcome.result.requiredDailySaving))}
+                  {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
                 </p>
               </div>
               <div className="bg-muted/50 rounded-lg p-3.5">
@@ -394,7 +631,7 @@ export function ReverseSimulatorClient({
                   Selisih harian
                 </p>
                 <p className="mt-1 text-base font-bold tabular-nums">
-                  {formatRupiah(Math.ceil(outcome.result.dailyGap))}
+                  {formatRupiah(Math.ceil(liveResult.dailyGap))}
                 </p>
               </div>
             </div>
@@ -408,17 +645,17 @@ export function ReverseSimulatorClient({
               <p className="text-foreground mt-1 leading-relaxed">
                 Sisihkan{" "}
                 <strong>
-                  {formatRupiah(Math.ceil(outcome.result.requiredDailySaving))}
+                  {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
                 </strong>{" "}
-                setiap hari selama {outcome.targetDays} hari agar target{" "}
-                <strong>{outcome.title}</strong> tercapai tepat waktu.
+                setiap hari selama {parsedDaysNum} hari agar target{" "}
+                <strong>{title.trim() || "Anda"}</strong> tercapai tepat waktu.
               </p>
             </div>
           </section>
 
           {/* Kanan: Resep Penyesuaian Pengeluaran */}
           <div className="flex flex-col gap-4">
-            <section className="bg-card border-border flex flex-col gap-4 rounded-xl border p-6">
+            <section className="bg-card border-border flex flex-col gap-4 rounded-xl border p-6 shadow-2xs">
               <div>
                 <h2 className="text-base font-semibold">
                   Resep Penyesuaian Pengeluaran
@@ -428,25 +665,25 @@ export function ReverseSimulatorClient({
                 </p>
               </div>
 
-              <div className="divide-border divide-y space-y-2">
+              <div className="divide-border space-y-2 divide-y">
                 <ProgressRow
                   step={1}
                   label="Tersier"
                   rangeNote="Fleksibel 0–100%"
-                  percent={outcome.result.tersierCutPercent}
-                  cutLabel={`Pangkas ${outcome.result.tersierCutPercent}%`}
-                  subNote={`Hemat ${formatRupiah(outcome.result.tersierCutPerDay)}/hari`}
+                  percent={liveResult.tersierCutPercent}
+                  cutLabel={`Pangkas ${liveResult.tersierCutPercent}%`}
+                  subNote={`Hemat ${formatRupiah(liveResult.tersierCutPerDay)}/hari`}
                   barColor="bg-primary"
                 />
                 <ProgressRow
                   step={2}
                   label="Sekunder"
                   rangeNote="Fleksibel 0–50%"
-                  percent={outcome.result.sekunderCutPercent}
-                  cutLabel={`Pangkas ${outcome.result.sekunderCutPercent}%`}
+                  percent={liveResult.sekunderCutPercent}
+                  cutLabel={`Pangkas ${liveResult.sekunderCutPercent}%`}
                   subNote={
-                    outcome.result.sekunderCutPercent > 0
-                      ? `Hemat ${formatRupiah(outcome.result.sekunderCutPerDay)}/hari`
+                    liveResult.sekunderCutPercent > 0
+                      ? `Hemat ${formatRupiah(liveResult.sekunderCutPerDay)}/hari`
                       : "Tidak perlu dipangkas pada skenario ini"
                   }
                   barColor="bg-amber-500"
@@ -468,16 +705,16 @@ export function ReverseSimulatorClient({
               </p>
             </section>
 
-            {outcome.result.verdict === "TIDAK_REALISTIS" ? (
-              <section className="bg-card border-border flex flex-col gap-3 rounded-xl border p-5">
+            {liveResult.verdict === "TIDAK_REALISTIS" ? (
+              <section className="bg-card border-border flex flex-col gap-3 rounded-xl border p-5 shadow-2xs">
                 <h3 className="text-sm font-semibold">Opsi Solusi Konkret</h3>
                 <div className="bg-muted/50 rounded-lg p-3.5 text-xs">
                   <p className="font-semibold text-emerald-700">
                     Opsi A · Perpanjang Durasi
                   </p>
                   <p className="mt-1">
-                    {outcome.result.minExtendedDays
-                      ? `Perpanjang target minimal menjadi ${outcome.result.minExtendedDays} hari dengan penghematan maksimal.`
+                    {liveResult.minExtendedDays
+                      ? `Perpanjang target minimal menjadi ${liveResult.minExtendedDays} hari dengan penghematan maksimal.`
                       : "Arus kas masih defisit meski sudah hemat maksimal."}
                   </p>
                 </div>
@@ -488,11 +725,11 @@ export function ReverseSimulatorClient({
                   <p className="mt-1">
                     Tambah{" "}
                     <strong>
-                      {formatRupiah(outcome.result.extraIncomePerDay)}/hari
+                      {formatRupiah(liveResult.extraIncomePerDay)}/hari
                     </strong>{" "}
                     (total{" "}
                     <strong>
-                      {formatRupiah(outcome.result.extraIncomeTotal)}
+                      {formatRupiah(liveResult.extraIncomeTotal)}
                     </strong>
                     ).
                   </p>

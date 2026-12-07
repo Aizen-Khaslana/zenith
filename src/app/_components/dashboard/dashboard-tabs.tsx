@@ -1,9 +1,18 @@
 "use client";
 
-import { SparklesIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  LayoutDashboardIcon,
+  PieChartIcon,
+  SparklesIcon,
+  WalletIcon,
+} from "lucide-react";
 
 import { AllocationBars } from "@/components/data-display/allocation-bars";
 import { AllocationChart } from "@/components/data-display/allocation-chart";
+import { AnimatedRupiah } from "@/components/data-display/animated-number";
 import { ExpenseTrendCard } from "@/components/data-display/expense-trend-card";
 import { Rupiah } from "@/components/data-display/rupiah";
 import { RunwayCard } from "@/components/data-display/runway-card";
@@ -66,26 +75,51 @@ export function DashboardTabs({
   return (
     <Tabs defaultValue="ringkasan" className="gap-6">
       <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
-        <TabsTrigger value="ringkasan">Ringkasan</TabsTrigger>
-        <TabsTrigger value="analisis">Analisis Keuangan</TabsTrigger>
-        <TabsTrigger value="runway">Runway &amp; Prediksi</TabsTrigger>
+        <TabsTrigger value="ringkasan" className="gap-1.5">
+          <LayoutDashboardIcon className="size-3.5" />
+          Ringkasan
+        </TabsTrigger>
+        <TabsTrigger value="analisis" className="gap-1.5">
+          <PieChartIcon className="size-3.5" />
+          Analisis Keuangan
+        </TabsTrigger>
+        <TabsTrigger value="runway" className="gap-1.5">
+          <ActivityIcon className="size-3.5" />
+          Runway &amp; Prediksi
+        </TabsTrigger>
       </TabsList>
 
       {/* TAB 1: RINGKASAN */}
-      <TabsContent value="ringkasan" className="flex flex-col gap-6">
-        {/* Baris 1: AI Highlight Boncos (mint soft) + Kartu Kesehatan EKG */}
+      <TabsContent value="ringkasan" className="zenith-enter flex flex-col gap-6">
+        {/* Baris 1: AI Highlight Boncos (mint soft + ilustrasi SVG) + Kartu Kesehatan EKG */}
         <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-          <section className="flex flex-col justify-between gap-4 rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-card to-emerald-50/40 p-6 shadow-2xs">
-            <div>
+          <section
+            className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-xl border border-emerald-200/80 p-6 shadow-2xs"
+            style={{
+              background:
+                "linear-gradient(135deg var(--in-oklab), #ecfdf5 0%, #ffffff 60%, #d1fae5 100%)",
+            }}
+          >
+            {/* Aksen ilustrasi geometris halus */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 180 180"
+              className="pointer-events-none absolute -top-8 -right-8 size-44 text-emerald-500/10"
+              fill="currentColor"
+            >
+              <circle cx="90" cy="90" r="80" />
+              <circle cx="45" cy="125" r="45" className="text-emerald-600/10" />
+            </svg>
+            <div className="relative flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-emerald-700 shadow-xs">
                 <SparklesIcon className="size-3" />
                 Ringkasan Arus Kas
               </span>
             </div>
-            <p className="text-foreground text-lg/7 font-semibold">
+            <p className="text-foreground relative text-lg/7 font-semibold">
               {narrative.boncos_highlight}
             </p>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground relative text-xs">
               {narrative.dashboard_summary}
             </p>
           </section>
@@ -98,23 +132,38 @@ export function DashboardTabs({
           />
         </div>
 
-        {/* Baris 2: 4 KPI Bersih */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Baris 2: 4 KPI Bersih dengan Ikon & Animated Counter */}
+        <div className="zenith-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             label="Total Pemasukan"
-            value={<Rupiah value={analytics.totalIncome} />}
-            hint={`Saldo awal ${formatRupiah(openingBalance)}`}
+            value={<AnimatedRupiah value={analytics.totalIncome} />}
+            hint={
+              <span className="inline-flex items-center gap-1">
+                <ArrowDownLeftIcon className="size-3.5 text-emerald-600" />
+                Saldo awal {formatRupiah(openingBalance)}
+              </span>
+            }
           />
           <StatCard
             label="Total Pengeluaran"
-            value={<Rupiah value={analytics.totalExpense} />}
-            hint={`Rata-rata ${formatRupiah(burnRate)} / hari`}
+            value={<AnimatedRupiah value={analytics.totalExpense} />}
+            hint={
+              <span className="inline-flex items-center gap-1">
+                <ArrowUpRightIcon className="size-3.5 text-amber-600" />
+                Rata-rata {formatRupiah(burnRate)} / hari
+              </span>
+            }
           />
           <StatCard
             variant="inverse"
             label="Saldo Saat Ini"
-            value={<Rupiah value={analytics.currentBalance} />}
-            hint="Saldo awal + pemasukan - pengeluaran"
+            value={<AnimatedRupiah value={analytics.currentBalance} />}
+            hint={
+              <span className="inline-flex items-center gap-1">
+                <WalletIcon className="size-3.5 text-emerald-400" />
+                Saldo awal + pemasukan - pengeluaran
+              </span>
+            }
           />
           <RunwayCard
             runwayStatus={analytics.runwayStatus}
@@ -155,7 +204,7 @@ export function DashboardTabs({
       </TabsContent>
 
       {/* TAB 2: ANALISIS KEUANGAN */}
-      <TabsContent value="analisis" className="flex flex-col gap-6">
+      <TabsContent value="analisis" className="zenith-enter flex flex-col gap-6">
         <div className="bg-accent/70 border-border flex items-start gap-3 rounded-xl border p-4 text-sm">
           <SparklesIcon className="mt-0.5 size-4 shrink-0 text-emerald-700" />
           <p>{narrative.analisis_insight}</p>
@@ -265,7 +314,7 @@ export function DashboardTabs({
       </TabsContent>
 
       {/* TAB 3: RUNWAY & PREDIKSI */}
-      <TabsContent value="runway" className="flex flex-col gap-6">
+      <TabsContent value="runway" className="zenith-enter flex flex-col gap-6">
         <div className="bg-accent/70 border-border flex items-start gap-3 rounded-xl border p-4 text-sm">
           <SparklesIcon className="mt-0.5 size-4 shrink-0 text-emerald-700" />
           <p>{narrative.runway_insight}</p>
