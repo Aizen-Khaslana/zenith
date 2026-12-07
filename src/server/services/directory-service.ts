@@ -65,12 +65,12 @@ export async function getDirectoryDetail(
       batch: null,
       analytics: null,
       transactions: [],
-      simulation: null,
+      simulations: [],
       aiFeedback: null,
     };
   }
 
-  const [analytics, trxRows, sim, feedback] = await Promise.all([
+  const [analytics, trxRows, simRows, feedback] = await Promise.all([
     db
       .select()
       .from(batchAnalytics)
@@ -85,7 +85,7 @@ export async function getDirectoryDetail(
       .select()
       .from(simulations)
       .where(eq(simulations.batchId, batch.id))
-      .get(),
+      .orderBy(desc(simulations.updatedAt)),
     db
       .select()
       .from(aiFeedbacks)
@@ -103,7 +103,7 @@ export async function getDirectoryDetail(
     batch,
     analytics: analytics ?? null,
     transactions: trxRows,
-    simulation: sim ?? null,
+    simulations: simRows,
     aiFeedback: feedback ?? null,
   };
 }

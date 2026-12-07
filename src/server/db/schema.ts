@@ -197,6 +197,7 @@ export const simulations = sqliteTable(
       enum: ["BARANG_IMPIAN", "UTANG"],
     }).notNull(),
     targetAmount: integer("target_amount").notNull(),
+    targetDays: integer("target_days").notNull().default(60),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -206,8 +207,9 @@ export const simulations = sqliteTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
-    uniqueIndex("simulations_batch_uq").on(t.batchId),
+    index("simulations_batch_created_idx").on(t.batchId, t.createdAt),
     check("simulations_target_chk", sql`${t.targetAmount} > 0`),
+    check("simulations_days_chk", sql`${t.targetDays} > 0`),
   ],
 );
 

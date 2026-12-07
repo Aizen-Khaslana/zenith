@@ -1,5 +1,6 @@
 import { AppHeader } from "@/components/app-layout/app-header";
 import { AppSidebar } from "@/components/app-layout/app-sidebar";
+import { MobileBottomNav } from "@/components/app-layout/mobile-bottom-nav";
 import { type AppUser } from "@/components/app-layout/user-menu";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
@@ -12,7 +13,7 @@ type AppLayoutProps = {
   children: React.ReactNode;
 };
 
-/** Kerangka (app): sidebar 3 menu, header, dan area konten terpusat. */
+/** Kerangka (app): sidebar desktop, bottom nav mobile, header, dan konten. */
 export function AppLayout({
   user,
   hasDataset,
@@ -24,10 +25,11 @@ export function AppLayout({
       <AppSidebar user={user} hasDataset={hasDataset} />
       <SidebarInset className="min-w-0">
         <AppHeader user={user} />
-        <div className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 md:px-8 md:py-8">
+        <div className="mx-auto w-full max-w-[1360px] flex-1 px-4 pt-5 pb-24 md:px-8 md:py-8">
           {children}
         </div>
       </SidebarInset>
+      <MobileBottomNav hasDataset={hasDataset} />
     </SidebarProvider>
   );
 }

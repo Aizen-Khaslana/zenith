@@ -171,19 +171,17 @@ describe("constraint unik", () => {
     );
   });
 
-  test("simulations kedua pada batch yang sama ditolak", async () => {
+  test("simulations mendukung multi skenario pada batch yang sama (1:N)", async () => {
     const userId = await insertUser(t.db, "a");
     const { batchId } = await insertFullDataset(t.db, userId);
-    await expectConstraint(
-      () =>
-        t.db.insert(simulations).values({
-          batchId,
-          title: "Motor",
-          scenarioType: "UTANG",
-          targetAmount: 500,
-        }),
-      "UNIQUE",
-    );
+    await t.db.insert(simulations).values({
+      batchId,
+      title: "Motor",
+      scenarioType: "UTANG",
+      targetAmount: 500,
+      targetDays: 30,
+    });
+    expect(await rows(simulations)).toBe(2);
   });
 
   test("ai_feedbacks kedua pada pasangan batch_id dan scope yang sama ditolak", async () => {

@@ -209,7 +209,7 @@ export function DirectoryGrid({
           </Button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="zenith-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((item) => {
             const themeKey: CardTheme = item.batch?.cardTheme ?? "daily";
             const preset = CARD_THEME_PRESETS[themeKey];
@@ -218,42 +218,62 @@ export function DirectoryGrid({
             return (
               <div
                 key={item.id}
-                className="bg-card border-border group relative flex flex-col overflow-hidden rounded-xl border shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                className="bg-card border-border zenith-card-interactive group relative flex flex-col overflow-hidden rounded-xl border"
               >
               {/* Seluruh kartu bisa diklik */}
               <Link
                 href={cardHref}
                 className="flex flex-1 flex-col focus:outline-none"
               >
-                {/* Banner Pastel Atas */}
+                {/* Banner Pastel Atas dengan Ilustrasi Geometris */}
                 <div
                   className={cn(
-                    "flex flex-col gap-2 px-5 pt-4 pb-5",
+                    "relative flex flex-col gap-2 overflow-hidden px-5 pt-4 pb-5",
                     preset.bgClass,
                   )}
                 >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 120 120"
+                    className={cn(
+                      "pointer-events-none absolute -right-4 -bottom-4 size-28 opacity-15",
+                      preset.accentClass,
+                    )}
+                    fill="currentColor"
+                  >
+                    <circle cx="70" cy="70" r="45" />
+                    <circle cx="30" cy="95" r="22" />
+                  </svg>
                   <span
                     className={cn(
-                      "text-[10px] font-bold uppercase tracking-wider",
+                      "relative text-[10px] font-bold uppercase tracking-wider",
                       preset.accentClass,
                     )}
                   >
                     Tema Kartu
                   </span>
-                  <div className="mt-1 flex items-center gap-3">
+                  <div className="relative mt-1 flex items-center gap-3">
                     <div
                       className={cn(
-                        "flex size-10 items-center justify-center rounded-lg",
+                        "flex size-11 items-center justify-center rounded-xl shadow-2xs transition-transform duration-200 group-hover:scale-110",
                         preset.iconBgClass,
                       )}
                     >
                       <CardThemeIcon theme={themeKey} className="size-5" />
                     </div>
-                    <span
-                      className={cn("text-xs font-semibold", preset.accentClass)}
-                    >
-                      {preset.label.split("/")[0]?.trim()}
-                    </span>
+                    <div>
+                      <span
+                        className={cn(
+                          "block text-xs font-semibold",
+                          preset.accentClass,
+                        )}
+                      >
+                        {preset.label.split("/")[0]?.trim()}
+                      </span>
+                      <span className="text-muted-foreground text-[11px]">
+                        {preset.subtitle}
+                      </span>
+                    </div>
                   </div>
                 </div>
 

@@ -1,6 +1,6 @@
-// Service simulasi skenario (upsert simulations 1:1 per batch).
+// Service simulasi skenario multi-skenario (1:N per batch).
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { computeReverseSimulation } from "@/lib/engine/reverse-simulation";
 import { simulationInputSchema } from "@/lib/schemas/simulation";
@@ -13,6 +13,7 @@ export async function saveSimulationForDirectory(
   userId: string,
   directoryId: string,
   rawInput: unknown,
+  simulationId?: string,
 ) {
   await getOwnedDirectory(db, userId, directoryId);
   const parsed = simulationInputSchema.safeParse(rawInput);
@@ -47,29 +48,47 @@ export async function saveSimulationForDirectory(
     });
   }
 
-  const existing = await db
-    .select({ id: simulations.id })
-    .from(simulations)
-    .where(eq(simulations.batchId, batch.id))
-    .get();
-
-  if (existing) {
-    await db
+  let savedRow;
+  if (simulationId) {
+    const existing = await db
+      .select()
+      .from(simulations)
+      .where(
+        and(eq(simulations.id, simulationId), eq(simulations.batchId, batch.id)),
+      )
+      .get();
+    if (!existing) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Skenario simulasi tidak ditemukan.",
+      });
+    }
+    const [updated] = await db
       .update(simulations)
       .set({
         title: parsed.data.title,
         scenarioType: parsed.data.scenarioType,
         targetAmount: parsed.data.targetAmount,
+        targetDays: parsed.data.targetDays,
         updatedAt: new Date(),
       })
-      .where(eq(simulations.id, existing.id));
+      .where(
+        and(eq(simulations.id, simulationId), eq(simulations.batchId, batch.id)),
+      )
+      .returning();
+    savedRow = updated!;
   } else {
-    await db.insert(simulations).values({
-      batchId: batch.id,
-      title: parsed.data.title,
-      scenarioType: parsed.data.scenarioType,
-      targetAmount: parsed.data.targetAmount,
-    });
+    const [created] = await db
+      .insert(simulations)
+      .values({
+        batchId: batch.id,
+        title: parsed.data.title,
+        scenarioType: parsed.data.scenarioType,
+        targetAmount: parsed.data.targetAmount,
+        targetDays: parsed.data.targetDays,
+      })
+      .returning();
+    savedRow = created!;
   }
 
   const result = computeReverseSimulation({
@@ -84,7 +103,35 @@ export async function saveSimulationForDirectory(
   });
 
   return {
+    simulation: savedRow,
     input: parsed.data,
     result,
   };
+}
+
+export async function deleteSimulationForDirectory(
+  db: Db,
+  userId: string,
+  directoryId: string,
+  simulationId: string,
+) {
+  await getOwnedDirectory(db, userId, directoryId);
+  const batch = await db
+    .select({ id: importBatches.id })
+    .from(importBatches)
+    .where(eq(importBatches.directoryId, directoryId))
+    .get();
+  if (!batch) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Direktori belum memiliki dataset.",
+    });
+  }
+
+  await db
+    .delete(simulations)
+    .where(
+      and(eq(simulations.id, simulationId), eq(simulations.batchId, batch.id)),
+    );
+  return { deleted: true };
 }

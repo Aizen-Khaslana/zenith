@@ -34,7 +34,17 @@ export function EkgHealthCard({
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
+        <span className="text-muted-foreground flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide">
+          <span className="relative flex size-2">
+            <span
+              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"
+              style={{ backgroundColor: color }}
+            />
+            <span
+              className="relative inline-flex size-2 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+          </span>
           Kesehatan Finansial
         </span>
         <StatusBadge status={status} />
@@ -54,6 +64,7 @@ export function EkgHealthCard({
           strokeWidth="2.25"
           strokeLinecap="round"
           strokeLinejoin="round"
+          className="zenith-ekg-path"
         />
       </svg>
 

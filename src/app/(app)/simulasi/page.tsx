@@ -145,15 +145,13 @@ export default async function SimulasiPage({
           currentBalance: analytics.currentBalance,
           dayCount: detail.batch.dayCount,
         }}
-        initialSimulation={
-          detail.simulation
-            ? {
-                title: detail.simulation.title,
-                scenarioType: detail.simulation.scenarioType,
-                targetAmount: detail.simulation.targetAmount,
-              }
-            : null
-        }
+        initialSimulations={detail.simulations.map((s) => ({
+          id: s.id,
+          title: s.title,
+          scenarioType: s.scenarioType,
+          targetAmount: s.targetAmount,
+          targetDays: s.targetDays,
+        }))}
       />
     </div>
   );
