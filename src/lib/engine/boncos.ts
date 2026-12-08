@@ -3,6 +3,7 @@
 
 import type { ExpenseTier, IncomeSource } from "@/lib/domain/enums";
 
+import { heaviestTier } from "./safe-limit";
 import type { EngineTransaction } from "./types";
 
 export type TransactionWithLabel = EngineTransaction & {
@@ -162,11 +163,8 @@ export function detectBoncos(
     return { totalExpense: 0, topTier: null, topItem: null, topItems: [] };
   }
 
-  const tiers: ExpenseTier[] = ["PRIMER", "SEKUNDER", "TERSIER"];
-  let bestTier: ExpenseTier = "PRIMER";
-  for (const t of tiers) {
-    if (tierTotals[t] > tierTotals[bestTier]) bestTier = t;
-  }
+  // Seri: Tersier, lalu Sekunder, lalu Primer (PRD 7.6).
+  const bestTier = heaviestTier(tierTotals);
 
   const topItems = [...itemMap.values()]
     .sort((a, b) => b.total - a.total)

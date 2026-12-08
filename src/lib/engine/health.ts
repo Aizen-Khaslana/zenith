@@ -1,15 +1,12 @@
-// Perhitungan status kesehatan 3-level, rasio NCF, rasio alokasi, dan
-// Range Saldo Sekarat (PRD 7.2 & Master Spec 2.A). Fungsi murni.
+// Status kesehatan, rasio NCF, rasio alokasi, dan indikator Saldo Sekarat.
+// Status utama mengikuti PRD 7.2 dengan aritmetika bilangan bulat
+// (docs/KEPUTUSAN.md K1). Saldo Sekarat adalah indikator terpisah dan tidak
+// memengaruhi status utama. Fungsi murni.
 
+import { HEALTHY_RATIO_PERCENT } from "@/lib/config/constants";
 import type { HealthStatus } from "@/lib/domain/enums";
-import {
-  HEALTHY_NCF_RATIO,
-  RAWAN_BALANCE_RATIO,
-  RAWAN_NCF_RATIO_MIN,
-  SEKARAT_BALANCE_RATIO,
-  SEKARAT_RUNWAY_DAYS,
-} from "./constants";
 
+import { SEKARAT_BALANCE_PERCENT, SEKARAT_RUNWAY_DAYS } from "./constants";
 import type { BatchAnalytics } from "./types";
 
 export type HealthInput = {
@@ -20,7 +17,8 @@ export type HealthInput = {
   expenseSekunder: number;
   expenseTersier: number;
   currentBalance: number;
-  runwayDays: number | null;
+  /** N_hari, untuk membandingkan runway tanpa pecahan. */
+  dayCount: number;
 };
 
 export type HealthResult = Pick<
@@ -34,16 +32,62 @@ export type HealthResult = Pick<
   | "sekaratReason"
 >;
 
-export function computeHealth({
+/**
+ * Status utama PRD 7.2: SEHAT bila 100 × (I - E) ≥ 20 × I, RAWAN bila
+ * I - E ≥ 0 dan bukan SEHAT, selain itu KRITIS (termasuk I = 0 dengan E > 0).
+ * Seluruh perbandingan memakai bilangan bulat.
+ */
+export function computeHealthStatus(
+  totalIncome: number,
+  totalExpense: number,
+): HealthStatus {
+  const net = totalIncome - totalExpense;
+  if (net * 100 >= HEALTHY_RATIO_PERCENT * totalIncome) return "HEALTHY";
+  if (net >= 0) return "CAUTION";
+  return "CRITICAL";
+}
+
+/**
+ * Indikator Saldo Sekarat (K1), dievaluasi berurutan dengan bilangan bulat:
+ * saldo habis, saldo paling banyak SEKARAT_BALANCE_PERCENT dari (S_0 + I),
+ * atau runway paling lama SEKARAT_RUNWAY_DAYS hari (S_now × N ≤ 3 × E).
+ */
+export function computeSaldoSekarat({
   openingBalance,
   totalIncome,
   totalExpense,
-  expensePrimer,
-  expenseSekunder,
-  expenseTersier,
   currentBalance,
-  runwayDays,
-}: HealthInput): HealthResult {
+  dayCount,
+}: Pick<
+  HealthInput,
+  | "openingBalance"
+  | "totalIncome"
+  | "totalExpense"
+  | "currentBalance"
+  | "dayCount"
+>): string | null {
+  const totalPool = openingBalance + totalIncome;
+  if (currentBalance <= 0) return "Saldo kas sudah habis atau minus.";
+  if (currentBalance * 100 <= SEKARAT_BALANCE_PERCENT * totalPool) {
+    return `Saldo tersisa paling banyak ${SEKARAT_BALANCE_PERCENT}% dari total dana masuk.`;
+  }
+  if (
+    totalExpense > 0 &&
+    currentBalance * dayCount <= SEKARAT_RUNWAY_DAYS * totalExpense
+  ) {
+    return `Daya tahan kas (runway) tersisa ${SEKARAT_RUNWAY_DAYS} hari atau kurang.`;
+  }
+  return null;
+}
+
+export function computeHealth(input: HealthInput): HealthResult {
+  const {
+    totalIncome,
+    totalExpense,
+    expensePrimer,
+    expenseSekunder,
+    expenseTersier,
+  } = input;
   const ncfRatio =
     totalIncome > 0 ? (totalIncome - totalExpense) / totalIncome : null;
 
@@ -52,45 +96,15 @@ export function computeHealth({
     totalExpense > 0 ? expenseSekunder / totalExpense : null;
   const ratioTersier = totalExpense > 0 ? expenseTersier / totalExpense : null;
 
-  const totalPool = openingBalance + totalIncome;
-  const batasSekarat = totalPool * SEKARAT_BALANCE_RATIO;
-  const batasRawan = totalPool * RAWAN_BALANCE_RATIO;
-
-  let sekaratReason: string | null = null;
-  if (currentBalance <= 0) {
-    sekaratReason = "Saldo kas sudah habis atau minus.";
-  } else if (currentBalance <= batasSekarat) {
-    sekaratReason = `Saldo berada di bawah atau sama dengan 10% total dana masuk.`;
-  } else if (runwayDays !== null && runwayDays <= SEKARAT_RUNWAY_DAYS) {
-    sekaratReason = `Daya tahan kas (runway) tersisa ${SEKARAT_RUNWAY_DAYS} hari atau kurang.`;
-  }
-
-  const isSaldoSekarat = sekaratReason !== null;
-
-  let healthStatus: HealthStatus;
-  if (
-    isSaldoSekarat ||
-    (ncfRatio !== null && ncfRatio < RAWAN_NCF_RATIO_MIN) ||
-    (totalIncome === 0 && totalExpense > 0)
-  ) {
-    healthStatus = "CRITICAL";
-  } else if (
-    (ncfRatio !== null && ncfRatio < HEALTHY_NCF_RATIO) ||
-    (totalPool > 0 && currentBalance <= batasRawan) ||
-    ncfRatio === null
-  ) {
-    healthStatus = "CAUTION";
-  } else {
-    healthStatus = "HEALTHY";
-  }
+  const sekaratReason = computeSaldoSekarat(input);
 
   return {
     ncfRatio,
-    healthStatus,
+    healthStatus: computeHealthStatus(totalIncome, totalExpense),
     ratioPrimer,
     ratioSekunder,
     ratioTersier,
-    isSaldoSekarat,
+    isSaldoSekarat: sekaratReason !== null,
     sekaratReason,
   };
 }

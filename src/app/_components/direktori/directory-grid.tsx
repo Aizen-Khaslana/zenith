@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { CardThemeIcon } from "@/components/card-theme-icon";
 import { Rupiah } from "@/components/data-display/rupiah";
+import { SaldoSekaratBadge } from "@/components/data-display/saldo-sekarat-badge";
 import { StatusBadge } from "@/components/data-display/status-badge";
 import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,8 @@ export type DirectoryCardItem = {
   analytics: {
     healthStatus: HealthStatus;
     currentBalance: number;
+    isSaldoSekarat: boolean;
+    sekaratReason: string | null;
   } | null;
 };
 
@@ -174,7 +177,7 @@ export function DirectoryGrid({
           className="bg-card h-9 w-40 text-xs font-medium"
         >
           <option value="updated">Terakhir diubah</option>
-          <option value="name">Nama (A–Z)</option>
+          <option value="name">Nama (A sampai Z)</option>
           <option value="balance">Saldo terbesar</option>
         </NativeSelect>
       </div>
@@ -299,7 +302,14 @@ export function DirectoryGrid({
                       )}
                     </div>
                     {item.analytics ? (
-                      <StatusBadge status={item.analytics.healthStatus} />
+                      <div className="flex flex-col items-end gap-1.5">
+                        <StatusBadge status={item.analytics.healthStatus} />
+                        {item.analytics.isSaldoSekarat ? (
+                          <SaldoSekaratBadge
+                            reason={item.analytics.sekaratReason}
+                          />
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
 

@@ -32,7 +32,7 @@ export function downloadSimulationPdf(data: SimulationPdfPayload) {
 
   doc.setFontSize(18);
   doc.setTextColor(16, 43, 32);
-  doc.text("Zenith — Laporan Simulasi Skenario", 40, 48);
+  doc.text("Zenith: Laporan Simulasi Skenario", 40, 48);
 
   doc.setFontSize(10);
   doc.setTextColor(91, 107, 98);

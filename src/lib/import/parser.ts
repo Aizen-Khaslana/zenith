@@ -1,12 +1,20 @@
-// Parser CSV (papaparse) dan Excel (xlsx) untuk halaman Sheets (Master Spec 2.B).
-// Normalisasi case-insensitive untuk kolom Tipe dan Jenis/Sumber, lalu
-// divalidasi oleh skema Zod pada langkah berikutnya.
+// Parser CSV (papaparse) dan Excel (xlsx) untuk halaman Sheets (PRD 6.3).
+// Header dicocokkan berdasarkan nama (tanpa membedakan huruf besar atau kecil),
+// header yang hilang dilaporkan dengan F-03, lalu setiap sel dinormalisasi
+// dan divalidasi oleh skema Zod pada langkah berikutnya.
 
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 
 import { MAX_ROWS } from "@/lib/config/constants";
 import type { FileType } from "@/lib/domain/enums";
+
+import {
+  normalizeAmountValue,
+  normalizeDateValue,
+  normalizeLabel,
+  toScalarText,
+} from "./normalize";
 
 export type ParsedRawRow = {
   date: string;
@@ -17,90 +25,97 @@ export type ParsedRawRow = {
   income_source: string | null;
 };
 
-function toScalarText(val: unknown): string {
-  if (typeof val === "string") return val.trim();
-  if (typeof val === "number" || typeof val === "boolean") return String(val);
-  return "";
-}
+export type ParseResult =
+  | { ok: true; rows: ParsedRawRow[] }
+  | { ok: false; code: "F-03"; missing: string[] };
 
-function normalizeDateCell(val: unknown): string {
-  if (val instanceof Date && !Number.isNaN(val.getTime())) {
-    const y = val.getUTCFullYear();
-    const m = String(val.getUTCMonth() + 1).padStart(2, "0");
-    const d = String(val.getUTCDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+type FieldKey = "date" | "label" | "amount" | "type" | "fifth";
+
+/** Header wajib beserta nama lain yang diterima (urutan kolom bebas). */
+const REQUIRED_HEADERS: readonly {
+  key: FieldKey;
+  name: string;
+  aliases: readonly string[];
+}[] = [
+  {
+    key: "date",
+    name: "Tanggal Transaksi",
+    aliases: ["tanggal transaksi", "tanggal", "date"],
+  },
+  {
+    key: "label",
+    name: "Nama Transaksi",
+    aliases: ["nama transaksi", "keterangan", "label"],
+  },
+  {
+    key: "amount",
+    name: "Nominal",
+    aliases: ["nominal", "nominal transaksi", "amount"],
+  },
+  { key: "type", name: "Tipe", aliases: ["tipe", "tipe transaksi", "type"] },
+  {
+    key: "fifth",
+    name: "Jenis Pengeluaran / Sumber Pemasukan",
+    aliases: [
+      "jenis pengeluaran / sumber pemasukan",
+      "jenis pengeluaran",
+      "jenis",
+      "kategori",
+      "expense_tier",
+    ],
+  },
+];
+
+/** Kolom opsional untuk sumber pemasukan yang ditulis terpisah. */
+const SOURCE_ALIASES = ["sumber pemasukan", "income_source"];
+
+const normalizeHeader = (header: unknown) => toScalarText(header).toLowerCase();
+
+type HeaderMap = { fields: Record<FieldKey, string>; source: string | null };
+
+/**
+ * Memetakan header berkas ke kolom yang dibutuhkan. Mengembalikan nama header
+ * yang hilang bila ada, tanpa jatuh ke posisi kolom.
+ */
+export function resolveHeaders(
+  headers: readonly unknown[],
+): { ok: true; map: HeaderMap } | { ok: false; missing: string[] } {
+  const original = new Map<string, string>();
+  for (const header of headers) {
+    const key = normalizeHeader(header);
+    if (key !== "" && !original.has(key)) original.set(key, String(header));
   }
-  if (typeof val === "number" && Number.isFinite(val)) {
-    // Excel serial date (epoch 1899-12-30)
-    const utcMs = Math.round((val - 25569) * 86_400_000);
-    const dt = new Date(utcMs);
-    if (!Number.isNaN(dt.getTime())) {
-      const y = dt.getUTCFullYear();
-      const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
-      const d = String(dt.getUTCDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
-    }
+  const fields: Partial<Record<FieldKey, string>> = {};
+  const missing: string[] = [];
+  for (const required of REQUIRED_HEADERS) {
+    const found = required.aliases.find((alias) => original.has(alias));
+    if (found === undefined) missing.push(required.name);
+    else fields[required.key] = original.get(found)!;
   }
-  return toScalarText(val);
+  if (missing.length > 0) return { ok: false, missing };
+  const sourceAlias = SOURCE_ALIASES.find((alias) => original.has(alias));
+  return {
+    ok: true,
+    map: {
+      fields: fields as Record<FieldKey, string>,
+      source: sourceAlias ? original.get(sourceAlias)! : null,
+    },
+  };
 }
 
-function normalizeAmountCell(val: unknown): string | number {
-  if (typeof val === "number") return val;
-  if (typeof val !== "string") return toScalarText(val);
-  const cleaned = val
-    .trim()
-    .replace(/^rp\.?\s*/i, "")
-    .replace(/\./g, "")
-    .replace(/,/g, "");
-  if (cleaned === "") return "";
-  const num = Number(cleaned);
-  return Number.isNaN(num) ? val.trim() : num;
-}
-
-function mapRawRecord(record: Record<string, unknown>): ParsedRawRow {
-  const byKey = new Map<string, unknown>(
-    Object.entries(record).map(([k, v]) => [k.trim().toLowerCase(), v]),
-  );
-  const values = Object.values(record);
-
-  const rawDate =
-    byKey.get("tanggal transaksi") ??
-    byKey.get("tanggal") ??
-    byKey.get("date") ??
-    values[0];
-  const rawLabel =
-    byKey.get("nama transaksi") ??
-    byKey.get("keterangan") ??
-    byKey.get("label") ??
-    values[1];
-  const rawAmount =
-    byKey.get("nominal") ??
-    byKey.get("nominal transaksi") ??
-    byKey.get("amount") ??
-    values[2];
-  const rawType =
-    byKey.get("tipe") ??
-    byKey.get("tipe transaksi") ??
-    byKey.get("type") ??
-    values[3];
-  const rawFifth =
-    byKey.get("jenis pengeluaran / sumber pemasukan") ??
-    byKey.get("jenis pengeluaran") ??
-    byKey.get("jenis") ??
-    byKey.get("kategori") ??
-    byKey.get("expense_tier") ??
-    values[4];
-  const rawSourceExplicit =
-    byKey.get("sumber pemasukan") ?? byKey.get("income_source");
-
-  const upperType = toScalarText(rawType).toUpperCase();
+export function mapRawRecord(
+  record: Record<string, unknown>,
+  { fields, source }: HeaderMap,
+): ParsedRawRow {
+  const upperType = toScalarText(record[fields.type]).toUpperCase();
   const normalizedType =
     upperType === "PEMASUKAN" || upperType === "PENGELUARAN"
       ? upperType
-      : toScalarText(rawType);
+      : toScalarText(record[fields.type]);
 
-  const upperFifth = toScalarText(rawFifth).toUpperCase();
-  const upperExplicitSource = toScalarText(rawSourceExplicit).toUpperCase();
+  const upperFifth = toScalarText(record[fields.fifth]).toUpperCase();
+  const upperExplicitSource =
+    source === null ? "" : toScalarText(record[source]).toUpperCase();
 
   let expense_tier: string | null = null;
   let income_source: string | null = null;
@@ -116,38 +131,57 @@ function mapRawRecord(record: Record<string, unknown>): ParsedRawRow {
   }
 
   return {
-    date: normalizeDateCell(rawDate),
-    label: toScalarText(rawLabel),
-    amount: normalizeAmountCell(rawAmount),
+    date: normalizeDateValue(record[fields.date]),
+    label: normalizeLabel(record[fields.label]),
+    amount: normalizeAmountValue(record[fields.amount]),
     type: normalizedType,
     expense_tier,
     income_source,
   };
 }
 
+function toResult(
+  headers: readonly unknown[],
+  records: readonly Record<string, unknown>[],
+): ParseResult {
+  const resolved = resolveHeaders(headers);
+  if (!resolved.ok) {
+    return { ok: false, code: "F-03", missing: resolved.missing };
+  }
+  return {
+    ok: true,
+    rows: records
+      .slice(0, MAX_ROWS + 1)
+      .map((record) => mapRawRecord(record, resolved.map)),
+  };
+}
+
 export async function parseSpreadsheetFile(
   file: File,
   fileType: Exclude<FileType, "MANUAL">,
-): Promise<ParsedRawRow[]> {
+): Promise<ParseResult> {
   if (fileType === "CSV") {
     const text = await file.text();
     const res = Papa.parse<Record<string, unknown>>(text, {
       header: true,
-      skipEmptyLines: true,
+      skipEmptyLines: "greedy",
     });
-    return res.data.slice(0, MAX_ROWS + 1).map(mapRawRecord);
+    return toResult(res.meta.fields ?? [], res.data);
   }
 
   const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(buffer, { type: "array", cellDates: true });
+  // cellDates tidak dipakai: sel tanggal dibaca sebagai serial Excel lalu
+  // dikonversi dengan aritmetika kalender (PRD 6.3), bukan objek Date lokal.
+  const wb = XLSX.read(buffer, { type: "array" });
   const firstSheetName = wb.SheetNames[0];
-  if (!firstSheetName) return [];
-  const sheet = wb.Sheets[firstSheetName];
-  if (!sheet) return [];
+  const sheet = firstSheetName ? wb.Sheets[firstSheetName] : undefined;
+  if (!sheet) return toResult([], []);
+  const headerRow =
+    XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 })[0] ?? [];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
     defval: "",
   });
-  return rows.slice(0, MAX_ROWS + 1).map(mapRawRecord);
+  return toResult(headerRow, rows);
 }
 
 const TEMPLATE_HEADERS = [

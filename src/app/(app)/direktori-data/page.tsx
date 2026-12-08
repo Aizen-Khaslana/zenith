@@ -6,12 +6,11 @@ import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { requireSession } from "@/server/better-auth/require-session";
-import { db } from "@/server/db";
-import { listUserDirectories } from "@/server/services/directory-service";
+import { api } from "@/trpc/server";
 
 export default async function DirektoriDataPage() {
-  const session = await requireSession();
-  const dirs = await listUserDirectories(db, session.user.id);
+  await requireSession();
+  const dirs = await api.directory.list();
 
   return (
     <div className="flex flex-col gap-6">
@@ -109,6 +108,8 @@ export default async function DirektoriDataPage() {
               ? {
                   healthStatus: d.analytics.healthStatus,
                   currentBalance: d.analytics.currentBalance,
+                  isSaldoSekarat: d.analytics.isSaldoSekarat,
+                  sekaratReason: d.analytics.sekaratReason,
                 }
               : null,
           }))}

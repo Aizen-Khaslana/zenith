@@ -67,6 +67,6 @@ export const AI_LABEL_MAX_CHARS = 40;
 
 // Versi dan waktu
 /** Versi engine. Perbedaan dengan nilai tersimpan memicu hitung ulang (7.9). */
-export const ENGINE_VERSION = "1.0.0";
+export const ENGINE_VERSION = "1.1.0";
 /** Zona waktu acuan "hari ini" pada klien dan server (Aturan 3 butir 11). */
 export const TIMEZONE = "Asia/Jakarta";

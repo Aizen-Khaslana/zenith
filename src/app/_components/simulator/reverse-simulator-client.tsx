@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { Banner } from "@/components/feedback/banner";
 import { NativeSelect } from "@/components/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,11 +32,22 @@ import {
   computeReverseSimulation,
   type ReverseSimulationResult,
 } from "@/lib/engine/reverse-simulation";
+import {
+  MAX_SEKUNDER_CUT_PERCENT,
+  MAX_TERSIER_CUT_PERCENT,
+} from "@/lib/engine/constants";
 import { downloadSimulationPdf } from "@/lib/export/simulation-pdf";
 import { formatRupiah, formatRupiahCompact } from "@/lib/format/rupiah";
 import { simulationInputSchema } from "@/lib/schemas/simulation";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
+
+import {
+  CAUTION_TEXT,
+  formatDailySaving,
+  needsCashflowCaution,
+  simulationNotes,
+} from "./simulation-notes";
 
 const QUICK_DAYS = [20, 35, 60, 90] as const;
 
@@ -570,6 +582,10 @@ export function ReverseSimulatorClient({
         </div>
       </section>
 
+      {liveResult && needsCashflowCaution(healthStatus) ? (
+        <Banner message={CAUTION_TEXT} />
+      ) : null}
+
       {liveResult ? (
         <div className="zenith-enter grid gap-5 lg:grid-cols-[1.35fr_1fr]">
           {/* Kiri: Diagnosis Kelayakan */}
@@ -608,8 +624,8 @@ export function ReverseSimulatorClient({
               </p>
             </div>
 
-            {/* 3 Mini KPI */}
-            <div className="grid gap-3 sm:grid-cols-3">
+            {/* Mini KPI */}
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="bg-muted/50 rounded-lg p-3.5">
                 <p className="text-muted-foreground text-[11px]">
                   Sisa dana dibutuhkan
@@ -624,6 +640,14 @@ export function ReverseSimulatorClient({
                 </p>
                 <p className="mt-1 text-base font-bold tabular-nums">
                   {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
+                </p>
+              </div>
+              <div className="bg-muted/50 rounded-lg p-3.5">
+                <p className="text-muted-foreground text-[11px]">
+                  Sisihan saat ini
+                </p>
+                <p className="mt-1 text-base font-bold tabular-nums">
+                  {formatDailySaving(liveResult.currentDailySaving)}
                 </p>
               </div>
               <div className="bg-muted/50 rounded-lg p-3.5">
@@ -669,7 +693,7 @@ export function ReverseSimulatorClient({
                 <ProgressRow
                   step={1}
                   label="Tersier"
-                  rangeNote="Fleksibel 0–100%"
+                  rangeNote={`Fleksibel 0 sampai ${MAX_TERSIER_CUT_PERCENT}%`}
                   percent={liveResult.tersierCutPercent}
                   cutLabel={`Pangkas ${liveResult.tersierCutPercent}%`}
                   subNote={`Hemat ${formatRupiah(liveResult.tersierCutPerDay)}/hari`}
@@ -678,7 +702,7 @@ export function ReverseSimulatorClient({
                 <ProgressRow
                   step={2}
                   label="Sekunder"
-                  rangeNote="Fleksibel 0–50%"
+                  rangeNote={`Fleksibel 0 sampai ${MAX_SEKUNDER_CUT_PERCENT}%`}
                   percent={liveResult.sekunderCutPercent}
                   cutLabel={`Pangkas ${liveResult.sekunderCutPercent}%`}
                   subNote={
@@ -738,6 +762,14 @@ export function ReverseSimulatorClient({
             ) : null}
           </div>
         </div>
+      ) : null}
+
+      {liveResult ? (
+        <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-xs">
+          {simulationNotes(scenarioType).map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

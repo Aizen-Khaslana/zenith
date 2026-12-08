@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertTriangleIcon } from "lucide-react";
-
+import { SaldoSekaratBadge } from "@/components/data-display/saldo-sekarat-badge";
 import { StatusBadge } from "@/components/data-display/status-badge";
 import type { HealthStatus } from "@/lib/domain/enums";
 import { HEALTH_STATUS_COLORS } from "@/lib/engine/constants";
@@ -47,7 +46,10 @@ export function EkgHealthCard({
           </span>
           Kesehatan Finansial
         </span>
-        <StatusBadge status={status} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <StatusBadge status={status} />
+          {isSaldoSekarat ? <SaldoSekaratBadge reason={sekaratReason} /> : null}
+        </div>
       </div>
 
       {/* Garis EKG SVG */}
@@ -75,9 +77,8 @@ export function EkgHealthCard({
             : `NCF Ratio ${formatPercent(ncfPercent)}`}
         </p>
         {isSaldoSekarat && sekaratReason ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-red-600">
-            <AlertTriangleIcon className="size-3.5 shrink-0" />
-            <span>Saldo Sekarat: {sekaratReason}</span>
+          <p className="text-status-kritis text-xs font-medium">
+            {sekaratReason} Status tetap mengikuti rasio arus kas.
           </p>
         ) : null}
       </div>

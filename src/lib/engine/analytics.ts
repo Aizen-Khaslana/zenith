@@ -24,7 +24,7 @@ export function analyzeDataset(input: EngineInput): EngineResult {
     expenseSekunder: basics.expenseSekunder,
     expenseTersier: basics.expenseTersier,
     currentBalance: basics.currentBalance,
-    runwayDays: basics.runwayDays,
+    dayCount: basics.dayCount,
   });
 
   return {

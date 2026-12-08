@@ -44,7 +44,7 @@ export function buildTemplateNarrative(
   const limitNote =
     safeLimit.dailyLimit !== null
       ? `Batas aman harian hingga akhir bulan adalah ${formatRupiah(safeLimit.dailyLimit)} untuk ${safeLimit.remainingDays} hari tersisa.`
-      : "Batas aman harian belum tersedia karena saldo habis atau periode tepat di akhir bulan.";
+      : "Batas aman harian belum tersedia karena saldo sudah habis.";
 
   const analisis_insight = `${boncos_highlight} ${limitNote}`;
 

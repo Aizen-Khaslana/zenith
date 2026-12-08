@@ -29,7 +29,7 @@ const LAMPIRAN_C = {
   AI_TOTAL_BUDGET_MS: 25_000,
   AI_MAX_LABELS: 5,
   AI_LABEL_MAX_CHARS: 40,
-  ENGINE_VERSION: "1.0.0",
+  ENGINE_VERSION: "1.1.0",
   TIMEZONE: "Asia/Jakarta",
 } as const;
 

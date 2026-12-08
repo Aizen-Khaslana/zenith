@@ -1,26 +1,15 @@
-// Single source of truth untuk parameter ambang kesehatan cashflow,
-// range saldo sekarat, dan aturan reverse simulation (Master Spec Bagian 2).
+// Parameter indikator Saldo Sekarat dan aturan reverse simulation
+// (Master Spec Bagian 2, disesuaikan docs/KEPUTUSAN.md K1).
 // Dipakai bersama oleh Engine (pure functions) dan UI Panel Keterangan.
 
 import type { HealthStatus } from "@/lib/domain/enums";
 
-/** Ambang minimum NCF_ratio untuk status SEHAT (20%). */
-export const HEALTHY_NCF_RATIO = 0.2;
-
-/** Ambang minimum NCF_ratio untuk status RAWAN (0%). */
-export const RAWAN_NCF_RATIO_MIN = 0;
-
 /**
- * Batas Saldo Sekarat relatif terhadap total dana masuk (S_0 + I_total):
- * S_now <= 10% dari (S_0 + I_total).
+ * Indikator Saldo Sekarat (docs/KEPUTUSAN.md K1): saldo saat ini paling banyak
+ * persentase ini dari total dana masuk (S_0 + I_total). Tidak memengaruhi
+ * status utama, yang memakai HEALTHY_RATIO_PERCENT di lib/config/constants.ts.
  */
-export const SEKARAT_BALANCE_RATIO = 0.1;
-
-/**
- * Batas Saldo Rawan relatif terhadap total dana masuk (S_0 + I_total):
- * batas_sekarat < S_now <= 20% dari (S_0 + I_total).
- */
-export const RAWAN_BALANCE_RATIO = 0.2;
+export const SEKARAT_BALANCE_PERCENT = 10;
 
 /** Batas runway maksimal (dalam hari) yang dikategorikan Saldo Sekarat. */
 export const SEKARAT_RUNWAY_DAYS = 3;

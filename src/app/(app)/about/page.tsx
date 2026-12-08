@@ -1,12 +1,11 @@
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
+import { HEALTHY_RATIO_PERCENT } from "@/lib/config/constants";
 import {
-  HEALTHY_NCF_RATIO,
   MAX_PRIMER_CUT_PERCENT,
   MAX_SEKUNDER_CUT_PERCENT,
   MAX_TERSIER_CUT_PERCENT,
-  RAWAN_BALANCE_RATIO,
-  SEKARAT_BALANCE_RATIO,
+  SEKARAT_BALANCE_PERCENT,
   SEKARAT_RUNWAY_DAYS,
 } from "@/lib/engine/constants";
 import { requireSession } from "@/server/better-auth/require-session";
@@ -123,52 +122,61 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* 03 Parameter Kesehatan & Saldo Sekarat */}
+      {/* 03 Parameter Kesehatan & Saldo Sekarat (docs/KEPUTUSAN.md K1) */}
       <section id="parameter" className="space-y-4">
         <div>
           <h2 className="text-lg font-semibold">
             03 Parameter Kesehatan &amp; Saldo Sekarat
           </h2>
           <p className="text-muted-foreground mt-1 text-xs">
-            Status membaca rasio arus kas dan ketahanan saldo secara bersamaan.
+            Status kesehatan hanya ditentukan oleh rasio arus kas bersih, yaitu
+            pemasukan dikurangi pengeluaran dibagi pemasukan. Saldo Sekarat
+            adalah penanda tambahan yang tidak mengubah status.
           </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-5">
-            <span className="text-xs font-bold text-emerald-700">
-              ● HEALTHY
-            </span>
+            <span className="text-xs font-bold text-emerald-700">● Sehat</span>
             <p className="text-base font-bold">
-              Rasio arus kas ≥ {HEALTHY_NCF_RATIO * 100}%
+              Rasio arus kas paling sedikit {HEALTHY_RATIO_PERCENT}%
             </p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Saldo di atas batas aman dan tidak masuk zona saldo sekarat.
+              Pemasukan cukup untuk menyisihkan sebagian uang.
             </p>
           </div>
 
           <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-5">
-            <span className="text-xs font-bold text-amber-700">● CAUTION</span>
+            <span className="text-xs font-bold text-amber-700">● Rawan</span>
             <p className="text-base font-bold">
-              Rasio arus kas 0% – &lt;{HEALTHY_NCF_RATIO * 100}%
+              Rasio arus kas 0% sampai di bawah {HEALTHY_RATIO_PERCENT}%
             </p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Atau saldo berada di antara {SEKARAT_BALANCE_RATIO * 100}% –{" "}
-              {RAWAN_BALANCE_RATIO * 100}% total kas. Tinjau pengeluaran
-              fleksibel lebih awal.
+              Pengeluaran belum melebihi pemasukan, tetapi sisanya tipis.
+              Tinjau pengeluaran fleksibel lebih awal.
             </p>
           </div>
 
           <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/70 p-5">
-            <span className="text-xs font-bold text-red-700">
-              ● CRITICAL / Saldo Sekarat
-            </span>
-            <p className="text-base font-bold">Rasio arus kas &lt; 0%</p>
+            <span className="text-xs font-bold text-red-700">● Kritis</span>
+            <p className="text-base font-bold">Rasio arus kas di bawah 0%</p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Atau saldo ≤ {SEKARAT_BALANCE_RATIO * 100}% total kas / runway ≤{" "}
-              {SEKARAT_RUNWAY_DAYS} hari. Prioritaskan kebutuhan pokok.
+              Pengeluaran melebihi pemasukan, termasuk bila tidak ada pemasukan
+              sama sekali pada periode data.
             </p>
           </div>
+        </div>
+
+        <div className="bg-muted/50 border-border space-y-2 rounded-xl border p-5">
+          <span className="text-xs font-bold">Lencana Saldo menipis</span>
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            Tampil di samping status bila saldo sudah habis, saldo tersisa
+            paling banyak {SEKARAT_BALANCE_PERCENT}% dari total dana masuk
+            (saldo awal ditambah pemasukan), atau runway tersisa{" "}
+            {SEKARAT_RUNWAY_DAYS} hari atau kurang. Status tetap mengikuti
+            rasio arus kas, sehingga status Sehat dapat disertai lencana ini.
+            Prioritaskan kebutuhan pokok bila lencana ini muncul.
+          </p>
         </div>
       </section>
     </div>

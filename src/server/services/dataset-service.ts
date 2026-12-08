@@ -1,5 +1,6 @@
 // Service penyimpanan dataset secara atomik: validasi Zod, hitung engine,
-// simpan import_batches + transactions + batch_analytics + ai_feedbacks template.
+// simpan import_batches + transactions + batch_analytics. Narasi template tidak
+// disimpan; dibangun saat dibaca (docs/hasil-analisis-zenith.md butir 2.6).
 
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
@@ -10,21 +11,18 @@ import {
 } from "@/lib/config/constants";
 import type { CardTheme } from "@/lib/domain/enums";
 import { analyzeDataset } from "@/lib/engine/analytics";
-import { detectBoncos } from "@/lib/engine/boncos";
-import { computeSafeLimit } from "@/lib/engine/safe-limit";
+import { DIRECTORY_LIMIT_MESSAGE } from "@/lib/messages";
 import { createDatasetPayloadSchema } from "@/lib/schemas/dataset";
 import { directoryNameSchema } from "@/lib/schemas/directory";
 import { getOwnedDirectory } from "@/server/api/ownership";
 import type { Db } from "@/server/db/client";
 import {
-  aiFeedbacks,
   batchAnalytics,
   directories,
   importBatches,
   transactions,
 } from "@/server/db/schema";
 
-import { buildTemplateNarrative } from "./narrative-template";
 
 const TRANSACTION_INSERT_CHUNK = 100;
 
@@ -56,18 +54,6 @@ export async function saveDatasetForUser(
     openingBalance: data.opening_balance,
     transactions: data.transactions,
   });
-  const boncos = detectBoncos(data.transactions);
-  const safeLimit = computeSafeLimit({
-    periodEnd: analytics.periodEnd,
-    currentBalance: analytics.currentBalance,
-    totalExpense: analytics.totalExpense,
-    expensePrimer: analytics.expensePrimer,
-    expenseSekunder: analytics.expenseSekunder,
-    expenseTersier: analytics.expenseTersier,
-  });
-  const narrativeJson = JSON.stringify(
-    buildTemplateNarrative(analytics, boncos, safeLimit),
-  );
 
   const cardTheme: CardTheme = input.cardTheme ?? "daily";
 
@@ -116,8 +102,8 @@ export async function saveDatasetForUser(
         .where(eq(directories.userId, userId));
       if (existing.length >= MAX_DIRECTORIES_PER_USER) {
         throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: `Maksimal ${MAX_DIRECTORIES_PER_USER} direktori per akun.`,
+          code: "TOO_MANY_REQUESTS",
+          message: DIRECTORY_LIMIT_MESSAGE,
         });
       }
       const [created] = await tx
@@ -184,17 +170,6 @@ export async function saveDatasetForUser(
       depletionDate: analytics.depletionDate,
       isSaldoSekarat: analytics.isSaldoSekarat,
       sekaratReason: analytics.sekaratReason,
-    });
-
-    await tx.insert(aiFeedbacks).values({
-      batchId,
-      scope: "ANALISIS",
-      source: "TEMPLATE",
-      modelName: null,
-      narrative: narrativeJson,
-      attemptCount: 0,
-      fallbackReason: "NO_CONSENT",
-      latencyMs: 0,
     });
 
     return { directoryId: targetDirId, batchId };

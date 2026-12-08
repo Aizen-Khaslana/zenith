@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 
 import { MAX_DIRECTORIES_PER_USER } from "@/lib/config/constants";
+import { DIRECTORY_LIMIT_MESSAGE } from "@/lib/messages";
 import type { CardTheme } from "@/lib/domain/enums";
 import { directoryNameSchema } from "@/lib/schemas/directory";
 import { getOwnedDirectory } from "@/server/api/ownership";
@@ -15,6 +16,8 @@ import {
   simulations,
   transactions,
 } from "@/server/db/schema";
+
+import { isStaleBatch, resolveAnalytics } from "./analytics-reader";
 
 export async function listUserDirectories(db: Db, userId: string) {
   const dirs = await db
@@ -35,12 +38,21 @@ export async function listUserDirectories(db: Db, userId: string) {
       if (!batch) {
         return { ...dir, batch: null, analytics: null };
       }
-      const analytics = await db
+      const stored = await db
         .select()
         .from(batchAnalytics)
         .where(eq(batchAnalytics.batchId, batch.id))
         .get();
-      return { ...dir, batch, analytics: analytics ?? null };
+      // Hitung ulang saat dibaca bila versi engine berbeda (PRD 7.9).
+      const rows = isStaleBatch(batch)
+        ? await db
+            .select()
+            .from(transactions)
+            .where(eq(transactions.batchId, batch.id))
+            .orderBy(asc(transactions.rowNumber))
+        : [];
+      const analytics = resolveAnalytics(batch, stored ?? null, rows);
+      return { ...dir, batch, analytics };
     }),
   );
 
@@ -93,6 +105,9 @@ export async function getDirectoryDetail(
         and(
           eq(aiFeedbacks.batchId, batch.id),
           eq(aiFeedbacks.scope, "ANALISIS"),
+          // Baris TEMPLATE lama diabaikan: narasi template dibangun saat
+          // dibaca agar selalu sesuai engine terbaru (audit butir 2.6).
+          eq(aiFeedbacks.source, "GEMINI"),
         ),
       )
       .get(),
@@ -101,7 +116,7 @@ export async function getDirectoryDetail(
   return {
     directory: dir,
     batch,
-    analytics: analytics ?? null,
+    analytics: resolveAnalytics(batch, analytics ?? null, trxRows),
     transactions: trxRows,
     simulations: simRows,
     aiFeedback: feedback ?? null,
@@ -121,22 +136,25 @@ export async function createUserDirectory(
     });
   }
 
-  const existing = await db
-    .select({ id: directories.id })
-    .from(directories)
-    .where(eq(directories.userId, userId));
-  if (existing.length >= MAX_DIRECTORIES_PER_USER) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: `Maksimal ${MAX_DIRECTORIES_PER_USER} direktori per akun.`,
-    });
-  }
+  // Batas diperiksa di dalam transaksi yang sama dengan insert (PRD 6.5).
+  return db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ id: directories.id })
+      .from(directories)
+      .where(eq(directories.userId, userId));
+    if (existing.length >= MAX_DIRECTORIES_PER_USER) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: DIRECTORY_LIMIT_MESSAGE,
+      });
+    }
 
-  const [created] = await db
-    .insert(directories)
-    .values({ userId, name: parsed.data })
-    .returning();
-  return created!;
+    const [created] = await tx
+      .insert(directories)
+      .values({ userId, name: parsed.data })
+      .returning();
+    return created!;
+  });
 }
 
 export async function renameUserDirectory(

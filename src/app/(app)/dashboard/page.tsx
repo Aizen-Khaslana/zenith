@@ -10,16 +10,20 @@ import { Button } from "@/components/ui/button";
 import { computeMonthlyRecap, detectBoncos } from "@/lib/engine/boncos";
 import { buildDailyExpenseSeries } from "@/lib/engine/regression";
 import { computeSafeLimit } from "@/lib/engine/safe-limit";
+import { jakartaToday } from "@/lib/date/calendar";
 import { requireSession } from "@/server/better-auth/require-session";
-import { db } from "@/server/db";
-import {
-  getDirectoryDetail,
-  listUserDirectories,
-} from "@/server/services/directory-service";
 import {
   buildTemplateNarrative,
   parseStructuredNarrative,
 } from "@/server/services/narrative-template";
+import { toEngineTransactions } from "@/server/services/analytics-reader";
+import { api } from "@/trpc/server";
+
+import {
+  directoriesWithData,
+  pickActiveDirectory,
+} from "@/app/_components/dashboard/active-directory";
+import { dashboardWarnings } from "@/app/_components/dashboard/dashboard-warnings";
 
 type DashboardPageProps = {
   searchParams: Promise<{ dir?: string | string[] }>;
@@ -31,17 +35,12 @@ export default async function DashboardPage({
   const session = await requireSession();
   const { dir } = await searchParams;
 
-  const allDirs = await listUserDirectories(db, session.user.id);
-  const withData = allDirs.filter((d) => d.batch !== null);
-
-  const selectedSummary =
-    typeof dir === "string"
-      ? withData.find((d) => d.id === dir)
-      : withData[0];
-
-  if (typeof dir === "string" && !selectedSummary) {
-    notFound();
-  }
+  const withData = directoriesWithData(await api.directory.list());
+  const { selected: selectedSummary, invalid } = pickActiveDirectory(
+    withData,
+    dir,
+  );
+  if (invalid) notFound();
 
   const breadcrumb = <PageBreadcrumb items={[{ title: "Dashboard" }]} />;
 
@@ -77,23 +76,12 @@ export default async function DashboardPage({
     );
   }
 
-  const detail = await getDirectoryDetail(
-    db,
-    session.user.id,
-    selectedSummary.id,
-  );
+  const detail = await api.directory.get({ id: selectedSummary.id });
   if (!detail.batch || !detail.analytics) {
     notFound();
   }
 
-  const engineTrx = detail.transactions.map((t) => ({
-    date: t.trxDate,
-    label: t.label,
-    amount: t.amount,
-    type: t.type,
-    expense_tier: t.expenseTier,
-    income_source: t.incomeSource,
-  }));
+  const engineTrx = toEngineTransactions(detail.transactions);
 
   const analytics = {
     ...detail.analytics,
@@ -148,6 +136,7 @@ export default async function DashboardPage({
         monthlyRecap={monthlyRecap}
         safeLimit={safeLimit}
         narrative={narrative}
+        warnings={dashboardWarnings(analytics, jakartaToday(new Date()))}
       />
     </div>
   );

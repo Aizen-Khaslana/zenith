@@ -20,6 +20,8 @@ import { runwayHeadline } from "@/components/data-display/runway-text";
 import { RunwayTimelineBar } from "@/components/data-display/runway-timeline-bar";
 import { buildRunwayTimeline } from "@/components/data-display/runway-timeline";
 import { StatCard } from "@/components/data-display/stat-card";
+import type { TrendSeriesInput } from "@/components/data-display/trend-series";
+import { WarningList } from "@/components/feedback/warning-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BoncosReport, MonthlyRecapItem } from "@/lib/engine/boncos";
 import {
@@ -31,20 +33,21 @@ import type { EngineResult, SafeLimit } from "@/lib/engine/types";
 import { formatLongDate } from "@/lib/format/date";
 import { formatDecimal } from "@/lib/format/number";
 import { formatRupiah } from "@/lib/format/rupiah";
-import type { DailyExpense } from "@/lib/sample/directories";
 import type { StructuredNarrative } from "@/server/services/narrative-template";
 
+import type { DashboardWarnings } from "./dashboard-warnings";
 import { EkgHealthCard } from "./ekg-health-card";
 import { MonthlyRecapTeaser } from "./monthly-recap-teaser";
 
 type DashboardTabsProps = {
   analytics: EngineResult;
   openingBalance: number;
-  dailyExpenses: readonly DailyExpense[];
+  dailyExpenses: TrendSeriesInput["dailyExpenses"];
   boncos: BoncosReport;
   monthlyRecap: readonly MonthlyRecapItem[];
   safeLimit: SafeLimit;
   narrative: StructuredNarrative;
+  warnings: DashboardWarnings;
 };
 
 export function DashboardTabs({
@@ -55,6 +58,7 @@ export function DashboardTabs({
   monthlyRecap,
   safeLimit,
   narrative,
+  warnings,
 }: DashboardTabsProps) {
   const ncfPercent = roundNcfPercent(analytics);
   const burnRate = roundBurnRate(analytics);
@@ -91,6 +95,7 @@ export function DashboardTabs({
 
       {/* TAB 1: RINGKASAN */}
       <TabsContent value="ringkasan" className="zenith-enter flex flex-col gap-6">
+        <WarningList warnings={warnings.summary} />
         {/* Baris 1: AI Highlight Boncos (mint soft + ilustrasi SVG) + Kartu Kesehatan EKG */}
         <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
           <section
@@ -315,6 +320,7 @@ export function DashboardTabs({
 
       {/* TAB 3: RUNWAY & PREDIKSI */}
       <TabsContent value="runway" className="zenith-enter flex flex-col gap-6">
+        <WarningList warnings={warnings.runway} />
         <div className="bg-accent/70 border-border flex items-start gap-3 rounded-xl border p-4 text-sm">
           <SparklesIcon className="mt-0.5 size-4 shrink-0 text-emerald-700" />
           <p>{narrative.runway_insight}</p>

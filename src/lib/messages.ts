@@ -1,9 +1,13 @@
 // Pesan kesalahan dan peringatan (PRD Lampiran B).
+import { MAX_DIRECTORIES_PER_USER } from "@/lib/config/constants";
 import type { BasicWarning } from "@/lib/engine/warnings";
 import { formatLongDate } from "@/lib/format/date";
 import { formatDecimal } from "@/lib/format/number";
 
 const formatThousands = (value: number) => formatDecimal(value, 0);
+
+/** Pesan batas direktori (Lampiran B, AC-01.11), kode tRPC TOO_MANY_REQUESTS. */
+export const DIRECTORY_LIMIT_MESSAGE = `Batas ${MAX_DIRECTORIES_PER_USER} direktori tercapai. Hapus satu direktori untuk menambah yang baru.`;
 
 export const AUTH_MESSAGES = {
   "A-01": "Masuk dengan Google tidak berhasil. Silakan coba lagi.",
@@ -49,6 +53,8 @@ export const DATASET_MESSAGES = {
   "V-14": "Saldo Kas Awal harus bilangan bulat, 0 sampai 999.999.999.",
   "F-01": "Format file tidak didukung. Gunakan file .xlsx, .xls, atau .csv.",
   "F-02": "Ukuran file melebihi 5 MB.",
+  "F-03": (missing: readonly string[]) =>
+    `Header tidak lengkap. Header yang hilang: ${missing.join(", ")}.`,
   "F-05": (count: number) =>
     `Jumlah baris data harus 1 sampai 5.000. File Anda memuat ${formatThousands(count)} baris.`,
   "F-08":

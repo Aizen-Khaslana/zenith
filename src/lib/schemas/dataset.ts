@@ -27,6 +27,9 @@ import {
   type TransactionType,
 } from "@/lib/domain/enums";
 
+/** Nama berkas untuk dataset dari input manual (PRD 6.5 butir 3, AC-01.8). */
+export const MANUAL_FILE_NAME = "Input manual";
+
 export const DATASET_ISSUE_CODES = [
   "V-01",
   "V-02",
@@ -296,7 +299,8 @@ export function createDatasetPayloadSchema({
       return z.NEVER;
     }
     return {
-      file_name: fileName.data,
+      // AC-01.8: dataset manual selalu bernama "Input manual" (PRD 6.5).
+      file_name: fileType.data === "MANUAL" ? MANUAL_FILE_NAME : fileName.data,
       file_type: fileType.data,
       opening_balance: balance,
       transactions: parsed,

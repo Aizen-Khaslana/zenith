@@ -5,8 +5,7 @@ import { ActiveDirectoryProvider } from "@/hooks/use-active-directory";
 import { BreadcrumbProvider } from "@/hooks/use-breadcrumb";
 import { AppLayout } from "@/layouts/app-layout";
 import { requireSession } from "@/server/better-auth/require-session";
-import { db } from "@/server/db";
-import { listUserDirectories } from "@/server/services/directory-service";
+import { api } from "@/trpc/server";
 
 const SIDEBAR_COOKIE = "sidebar_state";
 
@@ -17,7 +16,7 @@ export default async function AppGroupLayout({
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get(SIDEBAR_COOKIE)?.value !== "false";
   const user = { name: session.user.name, email: session.user.email };
-  const dirs = await listUserDirectories(db, session.user.id);
+  const dirs = await api.directory.list();
   const hasDataset = dirs.some((d) => d.batch !== null);
 
   return (

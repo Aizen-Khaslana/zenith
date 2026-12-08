@@ -28,7 +28,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MAX_MANUAL_ROWS_UI } from "@/lib/config/constants";
+import {
+  HEALTHY_RATIO_PERCENT,
+  MAX_MANUAL_ROWS_UI,
+} from "@/lib/config/constants";
 import { CARD_THEME_PRESETS } from "@/lib/domain/card-themes";
 import {
   CARD_THEMES,
@@ -43,14 +46,19 @@ import {
 } from "@/lib/domain/enums";
 import { formatRupiah } from "@/lib/format/rupiah";
 import { checkUploadFile } from "@/lib/import/file-check";
+import { amountTextToNumber, normalizeLabel } from "@/lib/import/normalize";
 import {
   buildCsvTemplateBlob,
   buildXlsxTemplateBlob,
   parseSpreadsheetFile,
 } from "@/lib/import/parser";
 import { DATASET_MESSAGES } from "@/lib/messages";
-import { createTransactionInputSchema } from "@/lib/schemas/dataset";
+import {
+  MANUAL_FILE_NAME,
+  createTransactionInputSchema,
+} from "@/lib/schemas/dataset";
 import { cn } from "@/lib/utils";
+import { ConfirmReplaceDialog } from "@/app/_components/upload/confirm-replace-dialog";
 import { api } from "@/trpc/react";
 
 export type SheetRowState = {
@@ -121,10 +129,11 @@ export function SheetsEditor({
     fileName: string;
     fileType: FileType;
   }>({
-    fileName: "input-sheets.manual",
+    fileName: MANUAL_FILE_NAME,
     fileType: "MANUAL",
   });
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
 
   // State Form Input Cepat
@@ -143,10 +152,10 @@ export function SheetsEditor({
   // Validasi real-time per sel/baris
   const rowValidations = useMemo(() => {
     return rows.map((r) => {
-      const numAmount = Number(r.amount);
+      const numAmount = amountTextToNumber(r.amount);
       const candidate = {
         date: r.date.trim(),
-        label: r.label,
+        label: normalizeLabel(r.label),
         amount: r.amount.trim() === "" ? Number.NaN : numAmount,
         type: r.type,
         expense_tier:
@@ -279,7 +288,12 @@ export function SheetsEditor({
     const fileType: Exclude<FileType, "MANUAL"> =
       ext === "XLSX" ? "XLSX" : ext === "XLS" ? "XLS" : "CSV";
     try {
-      const parsed = await parseSpreadsheetFile(file, fileType);
+      const result = await parseSpreadsheetFile(file, fileType);
+      if (!result.ok) {
+        setUploadError(DATASET_MESSAGES["F-03"](result.missing));
+        return;
+      }
+      const parsed = result.rows;
       if (parsed.length === 0) {
         setUploadError("Berkas tidak memiliki baris transaksi.");
         return;
@@ -337,6 +351,15 @@ export function SheetsEditor({
       return;
     }
 
+    // K7: menimpa data yang sudah ada wajib dikonfirmasi lebih dahulu.
+    if (hasExistingBatch) {
+      setConfirmOpen(true);
+      return;
+    }
+    submitSave(balNum);
+  }
+
+  function submitSave(balNum: number) {
     const validTransactions = rowValidations
       .map((v) => v.data)
       .filter((d): d is NonNullable<typeof d> => d !== null);
@@ -857,6 +880,16 @@ export function SheetsEditor({
               ? "Menyimpan..."
               : "Simpan & Analisis ke Dashboard"}
           </Button>
+          <ConfirmReplaceDialog
+            open={confirmOpen}
+            onOpenChange={setConfirmOpen}
+            onConfirm={() => {
+              setConfirmOpen(false);
+              submitSave(
+                Number(openingBalance.trim() === "" ? "0" : openingBalance),
+              );
+            }}
+          />
         </section>
       </div>
 
@@ -867,17 +900,19 @@ export function SheetsEditor({
           <ul className="space-y-2 text-xs">
             <li className="flex items-center justify-between gap-2">
               <span className="font-medium text-emerald-700">● HEALTHY</span>
-              <span className="text-muted-foreground">Surplus ≥ 20%</span>
+              <span className="text-muted-foreground">
+                Surplus paling sedikit {HEALTHY_RATIO_PERCENT}%
+              </span>
             </li>
             <li className="flex items-center justify-between gap-2">
               <span className="font-medium text-amber-600">● CAUTION</span>
-              <span className="text-muted-foreground">Tipis 0–19%</span>
+              <span className="text-muted-foreground">
+                Surplus 0% sampai di bawah {HEALTHY_RATIO_PERCENT}%
+              </span>
             </li>
             <li className="flex items-center justify-between gap-2">
               <span className="font-medium text-red-600">● CRITICAL</span>
-              <span className="text-muted-foreground">
-                Defisit / Saldo sekarat
-              </span>
+              <span className="text-muted-foreground">Defisit</span>
             </li>
           </ul>
           <Link

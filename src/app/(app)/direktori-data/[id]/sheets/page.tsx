@@ -8,18 +8,17 @@ import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
 import { jakartaToday } from "@/lib/date/calendar";
 import { requireSession } from "@/server/better-auth/require-session";
-import { db } from "@/server/db";
-import { getDirectoryDetail } from "@/server/services/directory-service";
+import { api } from "@/trpc/server";
 
 type PageProps = { params: Promise<{ id: string }> };
 
 export default async function EditSheetsPage({ params }: PageProps) {
-  const session = await requireSession();
+  await requireSession();
   const { id } = await params;
 
   let detail;
   try {
-    detail = await getDirectoryDetail(db, session.user.id, id);
+    detail = await api.directory.get({ id });
   } catch {
     notFound();
   }

@@ -1,6 +1,7 @@
 // Perhitungan batas aman harian (B_safe) dan kategori terbebani (FR-07a, PRD 7.6).
 // Fungsi murni.
 
+import { MIN_REMAINING_DAYS } from "@/lib/config/constants";
 import { daysInMonth, parseIsoDate } from "@/lib/date/calendar";
 import type { ExpenseTier } from "@/lib/domain/enums";
 
@@ -15,6 +16,38 @@ export type SafeLimitInput = {
   expenseTersier: number;
 };
 
+/** Urutan prioritas saat rasio seri: jenis yang lebih mudah dipangkas dahulu (PRD 7.6). */
+export const TIE_BREAK_TIER_ORDER: readonly ExpenseTier[] = [
+  "TERSIER",
+  "SEKUNDER",
+  "PRIMER",
+];
+
+/**
+ * H_sisa (PRD 7.6, isu 5): hari dari D_max sampai akhir bulan D_max, tidak
+ * termasuk D_max. Bila kurang dari MIN_REMAINING_DAYS (termasuk 0), ditambah
+ * jumlah hari pada bulan kalender berikutnya.
+ */
+export function computeRemainingDays(periodEnd: string): number {
+  const { year, month, day } = parseIsoDate(periodEnd);
+  const remaining = daysInMonth(year, month) - day;
+  if (remaining >= MIN_REMAINING_DAYS) return remaining;
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return remaining + daysInMonth(nextYear, nextMonth);
+}
+
+/** Jenis dengan nominal tertinggi. Seri: Tersier, lalu Sekunder, lalu Primer. */
+export function heaviestTier(
+  totals: Readonly<Record<ExpenseTier, number>>,
+): ExpenseTier {
+  let best = TIE_BREAK_TIER_ORDER[0]!;
+  for (const tier of TIE_BREAK_TIER_ORDER) {
+    if (totals[tier] > totals[best]) best = tier;
+  }
+  return best;
+}
+
 export function computeSafeLimit({
   periodEnd,
   currentBalance,
@@ -23,27 +56,18 @@ export function computeSafeLimit({
   expenseSekunder,
   expenseTersier,
 }: SafeLimitInput): SafeLimit {
-  const { year, month, day } = parseIsoDate(periodEnd);
-  const remainingDays = Math.max(0, daysInMonth(year, month) - day);
-
+  const remainingDays = computeRemainingDays(periodEnd);
   const dailyLimit =
-    currentBalance > 0 && remainingDays > 0
-      ? Math.floor(currentBalance / remainingDays)
-      : null;
+    currentBalance > 0 ? Math.floor(currentBalance / remainingDays) : null;
 
-  let burdenedTier: ExpenseTier | null = null;
-  if (totalExpense > 0) {
-    const tiers: readonly [ExpenseTier, number][] = [
-      ["PRIMER", expensePrimer],
-      ["SEKUNDER", expenseSekunder],
-      ["TERSIER", expenseTersier],
-    ];
-    let best = tiers[0]!;
-    for (const entry of tiers) {
-      if (entry[1] > best[1]) best = entry;
-    }
-    burdenedTier = best[0];
-  }
+  const burdenedTier =
+    totalExpense > 0
+      ? heaviestTier({
+          PRIMER: expensePrimer,
+          SEKUNDER: expenseSekunder,
+          TERSIER: expenseTersier,
+        })
+      : null;
 
   return { dailyLimit, remainingDays, burdenedTier };
 }

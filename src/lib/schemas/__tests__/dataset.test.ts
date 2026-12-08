@@ -15,6 +15,7 @@ import {
 } from "@/lib/sample/d01";
 
 import {
+  MANUAL_FILE_NAME,
   createDatasetPayloadSchema,
   createTransactionInputSchema,
   getIssueCode,
@@ -320,6 +321,16 @@ describe("kolom payload lain", () => {
       expect(schema.safeParse(p).success).toBe(true);
     },
   );
+
+  test("dataset MANUAL selalu bernama Input manual (AC-01.8)", () => {
+    const r = schema.safeParse(
+      payloadWith([validExpense], {
+        file_type: "MANUAL",
+        file_name: "input-sheets.manual",
+      }),
+    );
+    expect(r.success && r.data.file_name).toBe(MANUAL_FILE_NAME);
+  });
 
   test("file_type tidak dikenal ditolak", () => {
     const issues = issuesOf(payloadWith([validExpense], { file_type: "PDF" }));
