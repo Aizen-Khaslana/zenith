@@ -2,9 +2,14 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  AI_FALLBACK_MODEL_NAME,
   AI_MAX_CALLS_PER_REQUEST,
   AI_MAX_RETRY,
+  AI_MAX_VALIDATION_RETRY,
   AI_MODEL_NAME,
+  AI_RETRY_BACKOFF_MS,
+  AI_RETRY_JITTER_MS,
+  AI_TOTAL_BUDGET_MS,
   AI_THINKING_LEVEL,
   AI_TIMEOUT_MS,
 } from "@/lib/config/constants";
@@ -288,7 +293,7 @@ describe("createGeminiCaller (K13)", () => {
       sleep: async () => undefined,
       generate: async () => {
         calls += 1;
-        if (calls <= AI_MAX_CALLS_PER_REQUEST - 1) throw apiError(503);
+        if (calls <= AI_MAX_RETRY) throw apiError(503);
         return reply("{}");
       },
     });
@@ -312,5 +317,154 @@ describe("createGeminiCaller (K13)", () => {
     const out = await call({ ...req, validate: () => ["x: salah"] });
     expect(out).toMatchObject({ ok: false });
     expect(calls).toBe(1);
+  });
+});
+
+describe("penghitung terpisah, jeda mundur, dan model cadangan (K28)", () => {
+  test("batas total panggilan = 1 + ulang galat sementara + ulang validasi", () => {
+    expect(AI_MAX_CALLS_PER_REQUEST).toBe(
+      1 + AI_MAX_RETRY + AI_MAX_VALIDATION_RETRY,
+    );
+  });
+
+  test("dua kali 503 lalu dua keluaran tidak valid: kedua penghitung terpakai penuh", async () => {
+    let calls = 0;
+    const call = createGeminiCaller({
+      sleep: async () => undefined,
+      generate: async () => {
+        calls += 1;
+        if (calls <= AI_MAX_RETRY) throw apiError(503);
+        return reply("{}");
+      },
+    });
+    const out = await call({ ...req, validate: () => ["x: salah"] });
+    expect(out).toMatchObject({ ok: false, failure: "INVALID_OUTPUT" });
+    expect(calls).toBe(AI_MAX_CALLS_PER_REQUEST);
+  });
+
+  test("keluaran tidak valid tidak memakan jatah ulang galat sementara", async () => {
+    let calls = 0;
+    const call = createGeminiCaller({
+      sleep: async () => undefined,
+      generate: async () => {
+        calls += 1;
+        if (calls === 1) return reply("{}");
+        if (calls <= 1 + AI_MAX_RETRY) throw apiError(429);
+        return reply('{"judul":"x"}');
+      },
+    });
+    const out = await call({
+      ...req,
+      validate: (d) => ((d as { judul?: string }).judul ? [] : ["judul: kosong"]),
+    });
+    expect(out).toMatchObject({ ok: true, attempts: 2 + AI_MAX_RETRY });
+  });
+
+  test("galat sementara ketiga tidak diulang lagi", async () => {
+    let calls = 0;
+    const call = createGeminiCaller({
+      sleep: async () => undefined,
+      fallbackModel: null,
+      generate: async () => {
+        calls += 1;
+        throw apiError(503);
+      },
+    });
+    const out = await call(req);
+    expect(calls).toBe(1 + AI_MAX_RETRY);
+    expect(out).toMatchObject({ ok: false, failure: "NETWORK" });
+  });
+
+  test("jeda mundur eksponensial dengan jitter, mulai dari jeda awal", async () => {
+    const waits: number[] = [];
+    const call = createGeminiCaller({
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+      random: () => 0.5,
+      generate: async () => {
+        throw new TypeError("fetch failed");
+      },
+    });
+    await call(req);
+    const jitter = Math.floor(0.5 * AI_RETRY_JITTER_MS);
+    expect(waits).toEqual([
+      AI_RETRY_BACKOFF_MS + jitter,
+      AI_RETRY_BACKOFF_MS * 2 + jitter,
+    ]);
+  });
+
+  test("setelah 503 pertama percobaan berikutnya memakai model cadangan dengan konfigurasi sama", async () => {
+    const seen: Parameters<GenerateContentFn>[0][] = [];
+    const switches: string[] = [];
+    const call = createGeminiCaller({
+      sleep: async () => undefined,
+      onModelSwitch: (from, to) => switches.push(`${from}>${to}`),
+      generate: async (args) => {
+        seen.push(args);
+        if (seen.length === 1) throw apiError(503);
+        return reply('{"judul":"x"}');
+      },
+    });
+    const out = await call(req);
+    expect(out).toMatchObject({
+      ok: true,
+      model: AI_FALLBACK_MODEL_NAME,
+      usedFallback: true,
+      attempts: 2,
+    });
+    expect(seen.map((a) => a.model)).toEqual([
+      AI_MODEL_NAME,
+      AI_FALLBACK_MODEL_NAME,
+    ]);
+    const withoutSignal = (c: Parameters<GenerateContentFn>[0]["config"]) =>
+      Object.fromEntries(
+        Object.entries(c).filter(([k]) => k !== "abortSignal"),
+      );
+    expect(withoutSignal(seen[1]!.config)).toEqual(
+      withoutSignal(seen[0]!.config),
+    );
+    expect(switches).toEqual([`${AI_MODEL_NAME}>${AI_FALLBACK_MODEL_NAME}`]);
+  });
+
+  test("429 dan galat jaringan tidak memicu model cadangan", async () => {
+    const models: string[] = [];
+    let n = 0;
+    const call = createGeminiCaller({
+      sleep: async () => undefined,
+      generate: async (args) => {
+        models.push(args.model);
+        n += 1;
+        if (n === 1) throw apiError(429);
+        if (n === 2) throw new TypeError("fetch failed");
+        return reply('{"judul":"x"}');
+      },
+    });
+    const out = await call(req);
+    expect(out).toMatchObject({ ok: true, usedFallback: false });
+    expect(models).toEqual([AI_MODEL_NAME, AI_MODEL_NAME, AI_MODEL_NAME]);
+  });
+
+  test("model cadangan tetap dipakai setelah beralih, tanpa melewati anggaran", async () => {
+    const clock = fakeClock();
+    const models: string[] = [];
+    const call = createGeminiCaller({
+      now: clock.now,
+      sleep: clock.sleep,
+      random: () => 0.99,
+      generate: async (args) => {
+        models.push(args.model);
+        // Jam tiruan tidak menjalankan timer timeout, jadi durasi per
+        // percobaan dibuat di bawah AI_TIMEOUT_MS.
+        clock.advance(AI_TIMEOUT_MS / 2);
+        throw apiError(503);
+      },
+    });
+    const out = await call(req);
+    expect(models.slice(1).every((m) => m === AI_FALLBACK_MODEL_NAME)).toBe(
+      true,
+    );
+    expect(out.latencyMs).toBeLessThanOrEqual(AI_TOTAL_BUDGET_MS);
+    expect(out).toMatchObject({ ok: false });
   });
 });

@@ -19,7 +19,12 @@ import {
   type TransactionWithLabel,
 } from "@/lib/engine/boncos";
 import { computeSaldoSekaratCode, type SekaratCode } from "@/lib/engine/health";
-import { computeRiskLevel, type RiskLevel } from "@/lib/engine/risk";
+import {
+  computeRiskLevel,
+  computeRiskReason,
+  type RiskLevel,
+  type RiskReason,
+} from "@/lib/engine/risk";
 import {
   roundAllocationPercent,
   roundBurnRate,
@@ -69,7 +74,11 @@ export type DashboardPayload = CommonPayload & {
   } | null;
   batas_aman_harian: number | null;
   sisa_hari: number;
+  /** Skenario pangkas Tersier untuk saran ke depan (K28). */
+  skenario_hemat: SavingScenario[];
 };
+
+export type SavingScenario = { pangkas_persen: number; hemat_per_hari: number };
 
 export type TierAmount = { nominal: number; persen: number | null };
 
@@ -90,7 +99,7 @@ export type AnalisisPayload = CommonPayload & {
         selisih: number;
       }[]
     | null;
-  skenario_hemat: { pangkas_persen: number; hemat_per_hari: number }[];
+  skenario_hemat: SavingScenario[];
   /** Pos dengan transaksi terbanyak dari semua pos, tanpa label (K27). */
   pos_tersering: { tier: ExpenseTier; jumlah_transaksi: number } | null;
 };
@@ -105,6 +114,8 @@ export type RunwayPayload = CommonPayload & {
   tanggal_habis: string | null;
   arah_tren: TrendDirection | null;
   tingkat_risiko: RiskLevel;
+  /** Kode alasan tingkat risiko; penjelasan risiko ditulis server (K28). */
+  alasan_risiko: RiskReason | null;
   batas_aman_harian: number | null;
   sisa_hari: number;
   kelebihan_per_hari: number;
@@ -127,6 +138,7 @@ export type AiInputs = {
   monthlyRecap: readonly MonthlyRecapItem[];
   safeLimit: SafeLimit;
   risk: RiskLevel;
+  riskReason: RiskReason | null;
   /** Kode banner tab Runway (dashboardWarnings), sudah memakai tanggal hari ini. */
   warningCodes: readonly WarningCode[];
 };
@@ -146,6 +158,12 @@ export function buildAiInputs(args: {
     expenseSekunder: analytics.expenseSekunder,
     expenseTersier: analytics.expenseTersier,
   });
+  const riskInput = {
+    runwayStatus: analytics.runwayStatus,
+    runwayDays: analytics.runwayDays,
+    currentBalance: analytics.currentBalance,
+    remainingDays: safeLimit.remainingDays,
+  };
   return {
     analytics,
     openingBalance: args.openingBalance,
@@ -153,12 +171,8 @@ export function buildAiInputs(args: {
     frequentItem: mostFrequentItem(args.transactions),
     monthlyRecap: computeMonthlyRecap(args.transactions),
     safeLimit,
-    risk: computeRiskLevel({
-      runwayStatus: analytics.runwayStatus,
-      runwayDays: analytics.runwayDays,
-      currentBalance: analytics.currentBalance,
-      remainingDays: safeLimit.remainingDays,
-    }),
+    risk: computeRiskLevel(riskInput),
+    riskReason: computeRiskReason(riskInput),
     warningCodes: args.warningCodes,
   };
 }
@@ -193,6 +207,18 @@ export function posLabels(inputs: AiInputs): AiLabels {
 /** Rata-rata pengeluaran harian di atas batas aman, 0 bila tidak melebihi. */
 function excessPerDay(analytics: EngineResult, safeLimit: SafeLimit): number {
   return Math.max(0, roundBurnRate(analytics) - (safeLimit.dailyLimit ?? 0));
+}
+
+/** Hemat per hari bila Tersier dipangkas sesuai AI_SAVING_CUT_PERCENTS. */
+function savingScenarios(analytics: EngineResult): SavingScenario[] {
+  return AI_SAVING_CUT_PERCENTS.map((p) => ({
+    pangkas_persen: p,
+    hemat_per_hari: roundHalfUpRatio(
+      analytics.expenseTersier * p,
+      PERCENT * analytics.dayCount,
+      0,
+    ),
+  }));
 }
 
 function percentOf(part: number, total: number): number | null {
@@ -251,6 +277,7 @@ export function buildDashboardPayload(inputs: AiInputs): DashboardPayload {
     batas_aman_harian: safeLimit.dailyLimit,
     sisa_hari: safeLimit.remainingDays,
     kelebihan_per_hari: excessPerDay(analytics, safeLimit),
+    skenario_hemat: savingScenarios(analytics),
   };
 }
 
@@ -288,14 +315,7 @@ export function buildAnalisisPayload(inputs: AiInputs): AnalisisPayload {
             selisih: m.netDiff,
           }))
         : null,
-    skenario_hemat: AI_SAVING_CUT_PERCENTS.map((p) => ({
-      pangkas_persen: p,
-      hemat_per_hari: roundHalfUpRatio(
-        analytics.expenseTersier * p,
-        PERCENT * analytics.dayCount,
-        0,
-      ),
-    })),
+    skenario_hemat: savingScenarios(analytics),
     pos_tersering: inputs.frequentItem
       ? {
           tier: inputs.frequentItem.tier,
@@ -330,6 +350,7 @@ export function buildRunwayPayload(inputs: AiInputs): RunwayPayload {
     tanggal_habis: depletionDate(analytics),
     arah_tren: trendDirection(analytics),
     tingkat_risiko: inputs.risk,
+    alasan_risiko: inputs.riskReason,
     batas_aman_harian: safeLimit.dailyLimit,
     sisa_hari: safeLimit.remainingDays,
     kelebihan_per_hari: excessPerDay(analytics, safeLimit),

@@ -45,13 +45,19 @@ function AnalisisContent({ content }: { content: AnalisisOutput }) {
   );
 }
 
-function RunwayContent({ content }: { content: RunwayOutput }) {
+function RunwayContent({
+  content,
+  riskExplanation,
+}: {
+  content: RunwayOutput;
+  riskExplanation: string | null;
+}) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-base/7">{content.ringkasan}</p>
-      <p className="text-muted-foreground text-sm">
-        {content.penjelasan_risiko}
-      </p>
+      {riskExplanation ? (
+        <p className="text-muted-foreground text-sm">{riskExplanation}</p>
+      ) : null}
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">Langkah menjaga saldo</h3>
         <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
@@ -175,7 +181,10 @@ export function ScopeNarrativeSection<S extends TabScope>({
       {scope === "ANALISIS" ? (
         <AnalisisContent content={view.content as AnalisisOutput} />
       ) : (
-        <RunwayContent content={view.content as RunwayOutput} />
+        <RunwayContent
+          content={view.content as RunwayOutput}
+          riskExplanation={view.riskExplanation}
+        />
       )}
 
       {statusText ? (

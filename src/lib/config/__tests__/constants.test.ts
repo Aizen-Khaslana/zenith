@@ -26,7 +26,8 @@ const LAMPIRAN_C = {
   MAX_TARGET_TITLE_LENGTH: 60,
   AI_TIMEOUT_MS: 10_000,
   AI_MAX_RETRY: 2,
-  AI_MAX_CALLS_PER_REQUEST: 3,
+  // K28 (B1.1): 1 panggilan awal + 2 ulang galat sementara + 1 ulang validasi.
+  AI_MAX_CALLS_PER_REQUEST: 4,
   AI_MAX_VALIDATION_RETRY: 1,
   AI_TOTAL_BUDGET_MS: 25_000,
   AI_MAX_LABELS: 5,
@@ -42,12 +43,14 @@ const EXCEPTIONS = {
   MAX_FILE_NAME_LENGTH: 100,
   // docs/KEPUTUSAN.md K11 sampai K15, K22, dan K24 (Sesi A, mengalahkan PRD).
   AI_MODEL_NAME: "gemini-3.5-flash-lite",
+  AI_FALLBACK_MODEL_NAME: "gemini-3.5-flash",
+  AI_RETRY_JITTER_MS: 300,
   AI_TEMPERATURE: 0.3,
   AI_MAX_OUTPUT_TOKENS: 1_024,
   AI_THINKING_LEVEL: "minimal",
   AI_RETRY_BACKOFF_MS: 1_000,
   AI_COOLDOWN_MS: { DASHBOARD: 300_000, ANALISIS: 60_000, RUNWAY: 60_000 },
-  PROMPT_VERSION: "3.0.0",
+  PROMPT_VERSION: "3.1.0",
   AI_SAVING_CUT_PERCENTS: [25, 50],
   AI_TREND_STABLE_PERCENT: 5,
   AI_OUTPUT_LIMITS: {
@@ -73,7 +76,6 @@ const EXCEPTIONS = {
     },
     RUNWAY: {
       ringkasan: 160,
-      penjelasanRisiko: 140,
       langkahMin: 1,
       langkahMax: 2,
       aksi: 110,
@@ -134,14 +136,28 @@ const EXCEPTIONS = {
       "ringkasan umur saldo",
       "kondisi keuangan anda",
     ],
+    sebab: ["karena", "berkat", "akibat", "disebabkan", "sehingga"],
+  },
+  AI_STATUS_WORDS: ["sehat", "rawan", "kritis"],
+  AI_DASHBOARD_SARAN_PLACEHOLDERS: [
+    "batas_aman_harian",
+    "kelebihan_per_hari",
+    "skenario_n_pangkas",
+    "skenario_n_hemat_per_hari",
+  ],
+  AI_DAILY_UNIT: {
+    akhiran: "per hari",
+    ikutanTerlarang: ["per hari", "sehari", "tiap hari", "setiap hari", "/hari"],
   },
   AI_FREQUENT_MIN_COUNT: 2,
   AI_CATEGORY_WORDS: ["primer", "sekunder", "tersier"],
   AI_LIVE_TEST_TARGETS: {
     panggilanPerScope: 30,
     minimalTampilGemini: 29,
-    latensiTerlamaMs: 8_000,
+    latensiRerataMs: 4_000,
+    latensiTerlamaMs: 25_000,
     maksimalUlangAngkaKartu: 3,
+    ambang503Persen: 30,
   },
 } as const;
 

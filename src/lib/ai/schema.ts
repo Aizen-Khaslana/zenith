@@ -5,14 +5,22 @@ import { z } from "zod";
 
 import {
   AI_CATEGORY_WORDS,
+  AI_DAILY_UNIT,
   AI_FORBIDDEN_PHRASES,
   AI_OUTPUT_LIMITS,
+  AI_STATUS_WORDS,
 } from "@/lib/config/constants";
 
 import type { AiScope } from "./payload";
-import { placeholderUnit } from "./prompt";
+import {
+  allowedPlaceholders,
+  isNominalUnit,
+  placeholderUnit,
+  type FieldRole,
+} from "./prompt";
 import {
   PLACEHOLDER_PATTERN,
+  isDailyPlaceholder,
   placeholdersIn,
   renderText,
   type PlaceholderMap,
@@ -54,9 +62,9 @@ export const analisisOutputSchema = z.object({
     .max(A.rekomendasiMax),
 });
 
+// Penjelasan risiko tidak lagi ditulis AI; server menyusunnya (K28).
 export const runwayOutputSchema = z.object({
   ringkasan: text,
-  penjelasan_risiko: text,
   langkah: z
     .array(z.object({ aksi: text }))
     .min(R.langkahMin)
@@ -79,12 +87,6 @@ export const OUTPUT_SCHEMAS = {
   RUNWAY: runwayOutputSchema,
 } as const;
 
-/**
- * Peran field untuk aturan isi (K27): judul dan ringkasan wajib berupa
- * kesimpulan, saran wajib memuat nominal, isi adalah poin, temuan, dan
- * penjelasan risiko.
- */
-type FieldRole = "judul" | "ringkasan" | "isi" | "saran";
 type TextField = { path: string; value: string; max: number; role: FieldRole };
 
 /** Setiap field teks beserta batas panjangnya setelah placeholder diganti. */
@@ -139,12 +141,6 @@ function textFields<S extends AiScope>(
   const o = out as RunwayOutput;
   return [
     { path: "ringkasan", value: o.ringkasan, max: R.ringkasan, role: "ringkasan" },
-    {
-      path: "penjelasan_risiko",
-      value: o.penjelasan_risiko,
-      max: R.penjelasanRisiko,
-      role: "isi",
-    },
     ...o.langkah.map((l, i) => ({
       path: `langkah.${i}.aksi`,
       value: l.aksi,
@@ -180,15 +176,46 @@ function containsPhrase(value: string, phrase: string): boolean {
   return new RegExp(`\\b${escapeRegExp(phrase)}\\b`, "i").test(value);
 }
 
+const WORD = /[a-z]+/g;
+
+/** Kata status (Sehat, Rawan, Kritis) yang muncul utuh di teks. */
+function statusWordsIn(value: string): string[] {
+  const words = value.toLowerCase().match(WORD) ?? [];
+  return words.filter((w) =>
+    (AI_STATUS_WORDS as readonly string[]).includes(w),
+  );
+}
+
+/** Placeholder harian yang diikuti satuan harian lagi, misalnya "{x} per hari". */
+function hasDoubleDailyUnit(value: string): boolean {
+  for (const m of value.matchAll(PLACEHOLDER_PATTERN)) {
+    if (!isDailyPlaceholder(m[1]!)) continue;
+    const after = value
+      .slice(m.index + m[0].length)
+      .trimStart()
+      .toLowerCase();
+    if (AI_DAILY_UNIT.ikutanTerlarang.some((u) => after.startsWith(u)))
+      return true;
+  }
+  return false;
+}
+
 function isTierPlaceholder(name: string): boolean {
   return name === "tier_terbesar" || name.endsWith("_tier");
 }
 
 /**
- * Aturan isi deterministik (K27, KD-18 dan KD-19). Pesan hanya memuat nama
- * kolom, aturan, dan frasa dari daftar terlarang; teks keluaran tidak dikutip.
+ * Aturan isi deterministik (K27, K28, KD-18 dan KD-19). Pesan hanya memuat
+ * nama kolom, aturan, dan frasa dari daftar terlarang; teks keluaran tidak
+ * dikutip. `allowed` adalah placeholder yang ditawarkan untuk field ini dan
+ * `status` adalah kata status dari server (huruf kecil).
  */
-function contentIssues(scope: AiScope, field: TextField): string[] {
+function contentIssues(
+  scope: AiScope,
+  field: TextField,
+  allowed: readonly string[],
+  status: string | null,
+): string[] {
   const issues: string[] = [];
   const P = AI_FORBIDDEN_PHRASES;
   const sentences = sentencesOf(field.value);
@@ -210,6 +237,15 @@ function contentIssues(scope: AiScope, field: TextField): string[] {
     if (containsPhrase(field.value, phrase))
       issues.push(`${field.path}: istilah teknis "${phrase}"`);
   }
+  for (const phrase of P.sebab) {
+    if (containsPhrase(field.value, phrase))
+      issues.push(`${field.path}: kata sebab "${phrase}"`);
+  }
+  const bare = field.value.replace(PLACEHOLDER_PATTERN, " ");
+  if (status !== null && statusWordsIn(bare).some((w) => w !== status))
+    issues.push(`${field.path}: kata status tidak sesuai`);
+  if (hasDoubleDailyUnit(field.value))
+    issues.push(`${field.path}: satuan harian ganda`);
   if (field.role === "judul" || field.role === "ringkasan") {
     const lower = field.value.trim().toLowerCase();
     if (P.judulGenerik.some((g) => lower.startsWith(g)))
@@ -224,7 +260,9 @@ function contentIssues(scope: AiScope, field: TextField): string[] {
   }
   if (field.role === "saran") {
     const names = placeholdersIn(field.value);
-    if (!names.some((n) => placeholderUnit(n) === "RUPIAH"))
+    const nominal = (n: string) => isNominalUnit(placeholderUnit(n));
+    // Wajib nominal hanya bila daftar field ini menyediakan placeholder nominal.
+    if (allowed.some(nominal) && !names.some(nominal))
       issues.push(`${field.path}: saran tanpa placeholder nominal`);
     if (scope === "ANALISIS") {
       const hasCategory =
@@ -241,10 +279,11 @@ export type ValidationResult<S extends AiScope> =
   { ok: true; value: OutputByScope[S] } | { ok: false; issues: string[] };
 
 /**
- * Validasi keluaran: struktur sesuai skema, semua placeholder dikenal, tidak ada
- * digit di luar placeholder, tanpa tanda hubung panjang atau markdown, dan
- * panjang setiap field sesuai batas setelah placeholder diganti dengan
- * `values` (nilai tampilan, termasuk nama pos asli).
+ * Validasi keluaran: struktur sesuai skema, semua placeholder ada di daftar
+ * field-nya (K28), tidak ada digit di luar placeholder, tanpa tanda hubung
+ * panjang atau markdown, aturan isi, dan panjang setiap field sesuai batas
+ * setelah placeholder diganti dengan `values` (nilai tampilan, termasuk nama
+ * pos asli). Status server dibaca dari `values.status_kesehatan`.
  */
 export function validateOutput<S extends AiScope>(
   scope: S,
@@ -262,9 +301,12 @@ export function validateOutput<S extends AiScope>(
   }
   const value = parsed.data as OutputByScope[S];
   const issues: string[] = [];
+  const names = Object.keys(values);
+  const status = values.status_kesehatan?.toLowerCase() ?? null;
   for (const field of textFields(scope, value)) {
+    const allowed = allowedPlaceholders(scope, field.role, names);
     for (const name of placeholdersIn(field.value)) {
-      if (!Object.hasOwn(values, name)) {
+      if (!allowed.includes(name)) {
         issues.push(`${field.path}: placeholder tidak dikenal {${name}}`);
       }
     }
@@ -276,7 +318,7 @@ export function validateOutput<S extends AiScope>(
     if (FORBIDDEN_MARKS.test(field.value)) {
       issues.push(`${field.path}: tanda hubung panjang atau markdown`);
     }
-    issues.push(...contentIssues(scope, field));
+    issues.push(...contentIssues(scope, field, allowed, status));
     const rendered = renderText(field.value, values);
     if (rendered.length > field.max) {
       issues.push(
@@ -351,7 +393,6 @@ export const GEMINI_RESPONSE_SCHEMAS: Record<
     type: "OBJECT",
     properties: {
       ringkasan: STRING,
-      penjelasan_risiko: STRING,
       langkah: {
         type: "ARRAY",
         minItems: String(R.langkahMin),
@@ -363,7 +404,7 @@ export const GEMINI_RESPONSE_SCHEMAS: Record<
         },
       },
     },
-    required: ["ringkasan", "penjelasan_risiko", "langkah"],
-    propertyOrdering: ["ringkasan", "penjelasan_risiko", "langkah"],
+    required: ["ringkasan", "langkah"],
+    propertyOrdering: ["ringkasan", "langkah"],
   },
 };

@@ -4,6 +4,8 @@
 
 import {
   AI_CARD_PLACEHOLDERS,
+  AI_DASHBOARD_SARAN_PLACEHOLDERS,
+  AI_DAILY_UNIT,
   AI_FORBIDDEN_PHRASES,
   AI_OUTPUT_LIMITS,
   AI_PLACEHOLDER_RENDER_CHARS,
@@ -20,7 +22,7 @@ import type {
   RunwayPayload,
   WarningCode,
 } from "./payload";
-import { placeholderValues } from "./render";
+import { isDailyPlaceholder, placeholderValues } from "./render";
 
 export { PROMPT_VERSION };
 
@@ -36,10 +38,11 @@ Bila perlu menyebut pengguna, pakai "Anda".
 Aturan:
 1. Semua angka, nominal Rupiah, persen, jumlah hari, dan tanggal HANYA boleh
    ditulis sebagai placeholder dalam kurung kurawal, misalnya {burn_rate}.
-   Anda tidak menerima nilainya; aplikasi yang mengisinya. Hanya placeholder
-   di daftar "placeholder" yang boleh dipakai.
-   Benar: "Saldo {saldo_sekarang} cukup untuk sekitar {runway_hari} hari."
-   Salah: "Saldo Rp825.000 cukup untuk sekitar 9,6 hari."
+   Anda tidak menerima nilainya; aplikasi yang mengisinya. Setiap bidang
+   hanya boleh memakai placeholder yang tercantum untuk bidang itu di bagian
+   "placeholder per bidang"; placeholder lain ditolak.
+   Benar: "Tahan pengeluaran harian di bawah {batas_aman_harian}."
+   Salah: "Tahan pengeluaran harian di bawah Rp50.000."
 2. Jangan menulis digit apa pun di luar placeholder, termasuk nomor urut,
    tahun, atau perkiraan. Jangan menghitung atau mengarang angka.
 3. Di dalam kurung kurawal HANYA boleh nama yang tertulis di daftar
@@ -56,6 +59,11 @@ Aturan:
    satuan atau kata "persen" sebelum atau sesudahnya.
    Salah: "{skenario_1_pangkas} persen", "Rp {saldo_sekarang}".
    Benar: "{skenario_1_pangkas}", "{saldo_sekarang}".
+   Placeholder yang keterangannya "sudah memuat Rp dan ${AI_DAILY_UNIT.akhiran}" sudah
+   berisi satuan harian. Jangan menulis ${quoted(AI_DAILY_UNIT.ikutanTerlarang)}
+   sesudahnya.
+   Salah: "hemat {skenario_1_hemat_per_hari} per hari".
+   Benar: "hemat {skenario_1_hemat_per_hari}".
    Placeholder yang keterangannya "angka saja, tulis kata hari" hanya berisi
    angka: tulis kata "hari" tepat satu kali sesudahnya, misalnya
    "{runway_hari} hari".
@@ -65,9 +73,8 @@ Aturan:
 8. Patuhi batas panjang tiap field. Tanpa emoji, tanpa markdown, tanpa tanda
    hubung panjang.
 9. Keluarkan hanya JSON sesuai skema.
-10. Placeholder bertanda "sudah tampil di kartu" jangan dipakai di judul,
-   ringkasan, poin, temuan, dan penjelasan risiko, kecuali kalimatnya
-   kehilangan makna tanpa placeholder itu. Saran dan langkah boleh memakainya.
+10. Angka yang sudah tampil di kartu tidak ditawarkan untuk judul,
+   ringkasan, poin, dan temuan. Jangan menuliskannya dengan kata lain.
 11. Judul dan kalimat pembuka adalah kesimpulan yang spesifik untuk data ini.
    Jangan membuka dengan sapaan (${quoted(AI_FORBIDDEN_PHRASES.sapaan)}) atau
    kalimat pengisi (${quoted(AI_FORBIDDEN_PHRASES.pengisi)}). Jangan memakai
@@ -78,12 +85,20 @@ Aturan:
    Benar: "Belanja Tersier mendorong pengeluaran harian naik."
 12. Setiap saran, rekomendasi, dan langkah diawali kata kerja perintah,
    menyebut kategori atau objek yang dituju, dan memuat paling sedikit satu
-   placeholder nominal (yang keterangannya "sudah memuat Rp").
+   placeholder nominal (yang keterangannya "sudah memuat Rp") dari daftar
+   bidangnya. Saran adalah target ke depan, bukan nominal yang sudah terjadi.
    Jangan menulis ${quoted(AI_FORBIDDEN_PHRASES.istilahTeknis)}: tulis tindakan
    nyatanya.
    Salah: "Terapkan skenario pangkas sebesar {skenario_1_pangkas}."
-   Benar: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari} per hari."
-   Benar: "Tahan pengeluaran harian di bawah {batas_aman_harian}."`;
+   Benar: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}."
+   Benar: "Tahan pengeluaran harian di bawah {batas_aman_harian}."
+13. Jangan menulis sebab atau alasan. Anda tidak mengetahui penyebabnya.
+   Jangan memakai kata ${quoted(AI_FORBIDDEN_PHRASES.sebab)}. Tulis apa yang
+   terjadi, bukan mengapa.
+   Salah: "Pengeluaran melewati batas aman karena tren belanja turun."
+   Benar: "Pengeluaran harian melewati batas aman."
+14. Bila menyebut status kesehatan (Sehat, Rawan, atau Kritis), pakai hanya
+   status pada konteks_status_kesehatan. Jangan menyebut status lain.`;
 
 const D = AI_OUTPUT_LIMITS.DASHBOARD;
 const A = AI_OUTPUT_LIMITS.ANALISIS;
@@ -95,7 +110,7 @@ const BRIEFS: Record<AiScope, { tugas: string; fokus: string; batas: string }> =
       tugas:
         "tulis ringkasan satu layar untuk tab Ringkasan. Kartu di bawahnya sudah menampilkan status, rasio bersih, total pemasukan, total pengeluaran, saldo, umur saldo, tanggal habis, porsi kategori, dan batas aman.",
       fokus:
-        "judul berupa kesimpulan; poin tentang hal yang tidak terbaca dari kartu: pos pengeluaran terbesar, arah tren pengeluaran, dan selisih pengeluaran harian terhadap batas aman bila konteks_melewati_batas_aman benar; satu saran yang bisa dilakukan hari ini.",
+        "judul berupa kesimpulan; poin tentang hal yang tidak terbaca dari kartu: pos pengeluaran terbesar, arah tren pengeluaran, dan selisih pengeluaran harian terhadap batas aman bila konteks_melewati_batas_aman benar; satu saran yang bisa dilakukan hari ini berupa target pengeluaran ke depan, bukan nominal pos atau total yang sudah dibelanjakan.",
       batas: `judul paling banyak ${D.judul} karakter; poin ${D.poinMin} sampai ${D.poinMax} butir, teks tiap butir paling banyak ${D.poinTeks} karakter setelah dirender: satu kalimat, paling banyak ${D.poinKata} kata, setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter; ikon salah satu dari UANG, RUNWAY, PERINGATAN, TREN, HEMAT; saran satu kalimat paling banyak ${D.saran} karakter.`,
     },
     ANALISIS: {
@@ -107,10 +122,10 @@ const BRIEFS: Record<AiScope, { tugas: string; fokus: string; batas: string }> =
     },
     RUNWAY: {
       tugas:
-        "tulis analisis umur saldo untuk tab Runway. Kartu di sebelahnya sudah menampilkan chip tingkat risiko, umur saldo, tanggal habis, rata-rata pengeluaran per hari, dan garis waktu.",
+        "tulis analisis umur saldo untuk tab Runway. Kartu di sebelahnya sudah menampilkan chip tingkat risiko, umur saldo, tanggal habis, rata-rata pengeluaran per hari, dan garis waktu. Penjelasan risiko ditulis aplikasi, bukan Anda.",
       fokus:
-        "ringkasan berupa kesimpulan tentang daya tahan saldo; penjelasan_risiko menerangkan SEBAB risiko, misalnya umur saldo lebih pendek dari sisa hari bulan ini atau pengeluaran harian melewati batas aman, tanpa mengulang kata atau label chip risiko dan tanpa tanggal habis; langkah untuk menjaga saldo sampai akhir bulan.",
-      batas: `ringkasan paling banyak ${R.ringkasan} karakter; penjelasan_risiko paling banyak ${R.penjelasanRisiko} karakter; langkah ${R.langkahMin} sampai ${R.langkahMax} butir, aksi paling banyak ${R.aksi} karakter setelah dirender: tulis satu kalimat, paling banyak ${R.aksiKata} kata, tanpa anak kalimat; setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter saat dirender, jadi hemat kata di sekitarnya.`,
+        "ringkasan berupa kesimpulan tentang daya tahan saldo terhadap sisa bulan ini tanpa mengulang angka kartu; langkah untuk menjaga saldo sampai akhir bulan.",
+      batas: `ringkasan paling banyak ${R.ringkasan} karakter; langkah ${R.langkahMin} sampai ${R.langkahMax} butir, aksi paling banyak ${R.aksi} karakter setelah dirender: tulis satu kalimat, paling banyak ${R.aksiKata} kata, tanpa anak kalimat; setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter saat dirender, jadi hemat kata di sekitarnya.`,
     },
   };
 
@@ -190,7 +205,18 @@ export function placeholderMeaning(name: string): string | null {
 }
 
 export type PlaceholderUnit =
-  "RUPIAH" | "PERSEN" | "TANGGAL" | "HARI" | "ANGKA" | "TEKS";
+  | "RUPIAH"
+  | "RUPIAH_HARIAN"
+  | "PERSEN"
+  | "TANGGAL"
+  | "HARI"
+  | "ANGKA"
+  | "TEKS";
+
+/** Satuan yang dihitung sebagai placeholder nominal pada saran (K27). */
+export function isNominalUnit(unit: PlaceholderUnit): boolean {
+  return unit === "RUPIAH" || unit === "RUPIAH_HARIAN";
+}
 
 const DAY_COUNTS = new Set([
   "periode_hari",
@@ -206,17 +232,15 @@ export function placeholderUnit(name: string): PlaceholderUnit {
     return "ANGKA";
   if (name === "tanggal_habis") return "TANGGAL";
   if (/(^|_)persen(_|$)|_pangkas$/.test(name)) return "PERSEN";
-  if (
-    /^(total_|saldo_|pengeluaran_|pemasukan_)|_nominal$|_per_hari$|^batas_aman_harian$|^burn_rate$/.test(
-      name,
-    )
-  )
+  if (isDailyPlaceholder(name)) return "RUPIAH_HARIAN";
+  if (/^(total_|saldo_|pengeluaran_|pemasukan_)|_nominal$/.test(name))
     return "RUPIAH";
   return "TEKS";
 }
 
 const UNIT_NOTES: Record<PlaceholderUnit, string | null> = {
   RUPIAH: "sudah memuat Rp",
+  RUPIAH_HARIAN: `sudah memuat Rp dan ${AI_DAILY_UNIT.akhiran}`,
   PERSEN: "sudah memuat %",
   TANGGAL: "sudah berupa tanggal lengkap",
   HARI: "angka saja, tulis kata hari sesudahnya",
@@ -224,13 +248,56 @@ const UNIT_NOTES: Record<PlaceholderUnit, string | null> = {
   TEKS: null,
 };
 
-const CARD_NOTE = "sudah tampil di kartu";
+/** Nama generik untuk placeholder bernomor: pos_3_tier menjadi pos_n_tier. */
+function genericName(name: string): string {
+  return name.replace(/^(pos|skenario)_\d+/, "$1_n");
+}
 
 /** Placeholder yang nilainya sudah tampil sebagai kartu di tab scope ini (K27). */
 export function isCardPlaceholder(scope: AiScope, name: string): boolean {
-  const generic = name.replace(/^pos_\d+/, "pos_n");
-  return (AI_CARD_PLACEHOLDERS[scope] as readonly string[]).includes(generic);
+  return (AI_CARD_PLACEHOLDERS[scope] as readonly string[]).includes(
+    genericName(name),
+  );
 }
+
+/**
+ * Peran field untuk aturan isi (K27): judul dan ringkasan wajib berupa
+ * kesimpulan, saran wajib memuat nominal, isi adalah poin dan temuan.
+ */
+export type FieldRole = "judul" | "ringkasan" | "isi" | "saran";
+
+/**
+ * Placeholder yang ditawarkan untuk satu peran field (K28). Judul, ringkasan,
+ * dan isi tidak mendapat placeholder kartu. Saran DASHBOARD hanya mendapat
+ * daftar putih tindakan ke depan; saran scope lain mendapat semua.
+ */
+export function allowedPlaceholders(
+  scope: AiScope,
+  role: FieldRole,
+  names: readonly string[],
+): string[] {
+  if (role !== "saran")
+    return names.filter((n) => !isCardPlaceholder(scope, n));
+  if (scope !== "DASHBOARD") return [...names];
+  const whitelist = AI_DASHBOARD_SARAN_PLACEHOLDERS as readonly string[];
+  return names.filter((n) => whitelist.includes(genericName(n)));
+}
+
+/** Kelompok field pada prompt: label untuk model dan perannya. */
+const FIELD_GROUPS: Record<AiScope, { label: string; role: FieldRole }[]> = {
+  DASHBOARD: [
+    { label: "judul dan poin", role: "isi" },
+    { label: "saran", role: "saran" },
+  ],
+  ANALISIS: [
+    { label: "ringkasan dan temuan", role: "isi" },
+    { label: "rekomendasi", role: "saran" },
+  ],
+  RUNWAY: [
+    { label: "ringkasan", role: "ringkasan" },
+    { label: "langkah", role: "saran" },
+  ],
+};
 
 const WARNING_CONTEXT: Record<WarningCode, string> = {
   "W-01": "DATA_TIDAK_TERBARU",
@@ -286,6 +353,7 @@ export function buildContext<S extends AiScope>(
     return ctx;
   }
   const r = p as RunwayPayload;
+  ctx.konteks_alasan_risiko = r.alasan_risiko ?? "TIDAK_ADA";
   ctx.konteks_melewati_batas_aman =
     r.batas_aman_harian !== null && r.kelebihan_per_hari > 0;
   ctx.konteks_peringatan = r.kode_peringatan.map((c) => WARNING_CONTEXT[c]);
@@ -293,9 +361,9 @@ export function buildContext<S extends AiScope>(
 }
 
 /**
- * User message per scope (K23): tugas, batas panjang, label kualitatif, dan
- * NAMA placeholder beserta artinya. Nilai placeholder, payload angka, dan nama
- * pos tidak dikirim.
+ * User message per scope (K23): tugas, batas panjang, label kualitatif, NAMA
+ * placeholder beserta artinya, dan daftar placeholder per bidang (K28). Nilai
+ * placeholder, payload angka, dan nama pos tidak dikirim.
  */
 export function buildUserMessage<S extends AiScope>(
   scope: S,
@@ -306,11 +374,16 @@ export function buildUserMessage<S extends AiScope>(
   const list = names.map((n) => {
     const meaning = placeholderMeaning(n);
     if (meaning === null) throw new Error(`Arti placeholder {${n}} belum ada`);
-    const notes = [
-      UNIT_NOTES[placeholderUnit(n)],
-      isCardPlaceholder(scope, n) ? CARD_NOTE : null,
-    ].filter((x): x is string => x !== null);
-    return `{${n}}: ${meaning}${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`;
+    const note = UNIT_NOTES[placeholderUnit(n)];
+    return `{${n}}: ${meaning}${note ? ` (${note})` : ""}`;
+  });
+  const perField = FIELD_GROUPS[scope].map(({ label, role }) => {
+    const allowed = allowedPlaceholders(scope, role, names);
+    return `- ${label}: ${
+      allowed.length > 0
+        ? allowed.map((n) => `{${n}}`).join(", ")
+        : "tanpa placeholder"
+    }`;
   });
   return [
     `Scope: ${scope}`,
@@ -321,5 +394,7 @@ export function buildUserMessage<S extends AiScope>(
     JSON.stringify(buildContext(scope, payload), null, 2),
     "placeholder (nama: arti; nilainya diisi aplikasi):",
     ...list,
+    "placeholder per bidang (hanya ini yang boleh dipakai di bidang itu):",
+    ...perField,
   ].join("\n");
 }

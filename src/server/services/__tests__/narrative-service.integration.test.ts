@@ -83,19 +83,18 @@ const GOOD = {
     saran: "Tahan belanja harian di bawah {batas_aman_harian}.",
   },
   ANALISIS: {
-    ringkasan: "Pos {pos_1} membuat belanja Primer paling berat.",
+    ringkasan: "Belanja Primer paling berat dibanding kategori lain.",
     temuan: [
       { judul: "Primer di atas Tersier", detail: "Kebutuhan pokok lebih besar." },
     ],
     rekomendasi: [
       {
-        aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari} per hari.",
+        aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
       },
     ],
   },
   RUNWAY: {
     ringkasan: "Saldo {saldo_sekarang} perlu dijaga sampai akhir bulan.",
-    penjelasan_risiko: "Umur saldo lebih pendek dari {sisa_hari} hari tersisa.",
     langkah: [{ aksi: "Kurangi belanja harian sebesar {kelebihan_per_hari}." }],
   },
 };
@@ -113,6 +112,7 @@ const ok = (data: unknown): GeminiOutcome => ({
   ok: true,
   data,
   model: "tiruan",
+  usedFallback: false,
   attempts: 1,
   latencyMs: 5,
 });
@@ -121,6 +121,7 @@ const fail: GeminiOutcome = {
   failure: "QUOTA",
   detail: "429",
   model: "tiruan",
+  usedFallback: false,
   attempts: 3,
   latencyMs: 5,
 };
@@ -201,7 +202,7 @@ describe("terkunci sampai data berubah (K11)", () => {
     );
     expect(first).toMatchObject({ source: "GEMINI", status: "DONE" });
     expect(first.content.ringkasan).toBe(
-      "Pos Kos Rahasia membuat belanja Primer paling berat.",
+      "Belanja Primer paling berat dibanding kategori lain.",
     );
     const second = await generateNarrative(
       t.db,
@@ -260,6 +261,26 @@ describe("terkunci sampai data berubah (K11)", () => {
       "2026-12-08",
     );
     expect(await rows()).toEqual([]);
+  });
+
+  test("penjelasan risiko RUNWAY dari server, sama untuk Gemini dan template (K28)", async () => {
+    const { user, dir } = await setup();
+    const m = mockGemini(() => ok(GOOD.RUNWAY));
+    const before = await getNarrative(t.db, user, dir, "RUNWAY", deps(m.gemini));
+    const after = await generateNarrative(
+      t.db,
+      user,
+      dir,
+      "RUNWAY",
+      deps(m.gemini),
+    );
+    expect(before.source).toBe("TEMPLATE");
+    expect(after.source).toBe("GEMINI");
+    expect(after.riskExplanation).toBeString();
+    expect(after.riskExplanation).toBe(before.riskExplanation);
+    expect(after.content).not.toHaveProperty("penjelasan_risiko");
+    const dash = await getNarrative(t.db, user, dir, "DASHBOARD", deps(m.gemini));
+    expect(dash.riskExplanation).toBeNull();
   });
 
   test("get tidak pernah memanggil Gemini", async () => {

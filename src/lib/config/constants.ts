@@ -56,17 +56,22 @@ export const MAX_TARGET_TITLE_LENGTH = 60;
 // AI (FR-07b)
 /** Batas waktu satu panggilan Gemini dalam milidetik. */
 export const AI_TIMEOUT_MS = 10_000;
-/** Jumlah percobaan ulang panggilan Gemini. */
+/**
+ * Percobaan ulang untuk galat sementara (HTTP 503, 429, 5xx lain, galat
+ * jaringan, timeout). Penghitungnya terpisah dari percobaan ulang validasi (K28).
+ */
 export const AI_MAX_RETRY = 2;
 /** Anggaran waktu total ringkasan AI dalam milidetik. */
 export const AI_TOTAL_BUDGET_MS = 25_000;
-/**
- * Batas total panggilan Gemini per permintaan, mencakup percobaan ulang karena
- * galat jaringan, kuota, timeout, dan keluaran tidak valid (K13 revisi).
- */
-export const AI_MAX_CALLS_PER_REQUEST = AI_MAX_RETRY + 1;
-/** Percobaan ulang karena keluaran gagal validasi, di dalam batas di atas. */
+/** Percobaan ulang karena keluaran gagal validasi (K13 revisi, K28). */
 export const AI_MAX_VALIDATION_RETRY = 1;
+/**
+ * Batas total panggilan Gemini per permintaan: satu panggilan awal, percobaan
+ * ulang galat sementara, dan percobaan ulang validasi (K28). Anggaran waktu
+ * AI_TOTAL_BUDGET_MS tetap berlaku di atas batas ini.
+ */
+export const AI_MAX_CALLS_PER_REQUEST =
+  1 + AI_MAX_RETRY + AI_MAX_VALIDATION_RETRY;
 /**
  * Jumlah pos teratas pada payload AI. Sejak Sesi A (K14) nama pos tidak
  * dikirim; pos dikirim sebagai peringkat, tier, nominal, dan persen.
@@ -81,6 +86,12 @@ export const AI_LABEL_MAX_CHARS = 40;
  * "latest". Satu-satunya tempat nama model didefinisikan.
  */
 export const AI_MODEL_NAME = "gemini-3.5-flash-lite";
+/**
+ * Model cadangan (K28). Dipakai untuk percobaan berikutnya setelah HTTP 503
+ * pertama pada satu permintaan, dengan konfigurasi yang sama. Tidak masuk
+ * input_hash.
+ */
+export const AI_FALLBACK_MODEL_NAME = "gemini-3.5-flash";
 /** Suhu sampling Gemini (K13). */
 export const AI_TEMPERATURE = 0.3;
 /** Batas token keluaran Gemini (K13). */
@@ -90,8 +101,13 @@ export const AI_MAX_OUTPUT_TOKENS = 1_024;
  * "minimal" menjaga token keluaran tetap cukup untuk JSON.
  */
 export const AI_THINKING_LEVEL = "minimal";
-/** Jeda sebelum percobaan ulang galat jaringan atau kuota, dikali nomor percobaan. */
+/**
+ * Jeda awal sebelum percobaan ulang galat sementara. Jeda ke-n adalah
+ * AI_RETRY_BACKOFF_MS × 2^(n-1) ditambah jitter acak (K28).
+ */
 export const AI_RETRY_BACKOFF_MS = 1_000;
+/** Jitter acak maksimal yang ditambahkan ke jeda percobaan ulang (K28). */
+export const AI_RETRY_JITTER_MS = 300;
 /** Jeda coba ulang setelah gagal per scope, dihitung dari updated_at (K12). */
 export const AI_COOLDOWN_MS = {
   DASHBOARD: 300_000,
@@ -99,7 +115,7 @@ export const AI_COOLDOWN_MS = {
   RUNWAY: 60_000,
 } as const;
 /** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
-export const PROMPT_VERSION = "3.0.0";
+export const PROMPT_VERSION = "3.1.0";
 /** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
 export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 /**
@@ -138,7 +154,6 @@ export const AI_OUTPUT_LIMITS = {
   },
   RUNWAY: {
     ringkasan: 160,
-    penjelasanRisiko: 140,
     langkahMin: 1,
     langkahMax: 2,
     aksi: 110,
@@ -150,9 +165,10 @@ export const AI_OUTPUT_LIMITS = {
 export const AI_PLACEHOLDER_RENDER_CHARS = 12;
 /**
  * Placeholder yang nilainya sudah tampil sebagai kartu di tab tempat narasi
- * muncul (K27). Tidak boleh dipakai di judul, ringkasan, poin, temuan, dan
- * penjelasan risiko, kecuali kalimat kehilangan makna tanpanya. Saran boleh
- * memakainya. Daftar pos_n berlaku untuk n sampai AI_MAX_LABELS.
+ * muncul (K27). Sejak B1.1 (K28) placeholder ini tidak ditawarkan untuk judul,
+ * ringkasan, poin, dan temuan, sehingga ditolak validasi sebagai placeholder
+ * tidak dikenal di bidang itu. Saran dan langkah boleh memakainya. Daftar pos_n
+ * berlaku untuk n sampai AI_MAX_LABELS.
  */
 export const AI_CARD_PLACEHOLDERS = {
   // Tab Ringkasan: kartu EKG, tiga StatCard, kartu Daya Tahan, donut
@@ -219,6 +235,32 @@ export const AI_FORBIDDEN_PHRASES = {
     "ringkasan umur saldo",
     "kondisi keuangan anda",
   ],
+  // K28: model tidak mengetahui penyebab. Sebab hanya ditulis server
+  // (penjelasan risiko Runway). Berlaku di semua bidang keluaran AI.
+  sebab: ["karena", "berkat", "akibat", "disebabkan", "sehingga"],
+} as const;
+/**
+ * Kata status kesehatan (K28). Bila muncul utuh di teks AI, wajib sama dengan
+ * status dari server.
+ */
+export const AI_STATUS_WORDS = ["sehat", "rawan", "kritis"] as const;
+/**
+ * Daftar putih placeholder untuk saran DASHBOARD (K28): hanya yang menunjuk ke
+ * tindakan ke depan. skenario_n berlaku untuk setiap nomor skenario.
+ */
+export const AI_DASHBOARD_SARAN_PLACEHOLDERS = [
+  "batas_aman_harian",
+  "kelebihan_per_hari",
+  "skenario_n_pangkas",
+  "skenario_n_hemat_per_hari",
+] as const;
+/**
+ * Satuan placeholder bernilai harian (K28). Ditempel saat dirender, jadi teks
+ * AI tidak boleh menulis salah satu frasa ikutan sesudahnya.
+ */
+export const AI_DAILY_UNIT = {
+  akhiran: "per hari",
+  ikutanTerlarang: ["per hari", "sehari", "tiap hari", "setiap hari", "/hari"],
 } as const;
 /** Pos paling sering baru dilaporkan bila tercatat paling sedikit sekian kali (K27). */
 export const AI_FREQUENT_MIN_COUNT = 2;
@@ -228,8 +270,11 @@ export const AI_CATEGORY_WORDS = ["primer", "sekunder", "tersier"] as const;
 export const AI_LIVE_TEST_TARGETS = {
   panggilanPerScope: 30,
   minimalTampilGemini: 29,
-  latensiTerlamaMs: 8_000,
+  latensiRerataMs: 4_000,
+  latensiTerlamaMs: 25_000,
   maksimalUlangAngkaKartu: 3,
+  /** Bila persentase HTTP 503 di atas ini, jalankan blok uji kedua (K28). */
+  ambang503Persen: 30,
 } as const;
 /** Tingkat risiko TINGGI bila runway kurang dari jumlah hari ini (K15). */
 export const RISK_HIGH_RUNWAY_DAYS = 7;

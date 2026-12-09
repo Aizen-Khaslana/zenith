@@ -17,9 +17,11 @@ import {
   posLabels,
   type AiScope,
   type PayloadByScope,
+  type RunwayPayload,
 } from "@/lib/ai/payload";
 import { SYSTEM_INSTRUCTION, buildUserMessage } from "@/lib/ai/prompt";
 import { placeholderValues, renderContent } from "@/lib/ai/render";
+import { riskExplanation } from "@/lib/ai/risk-explanation";
 import {
   GEMINI_RESPONSE_SCHEMAS,
   OUTPUT_SCHEMAS,
@@ -61,6 +63,11 @@ export type NarrativeView<S extends AiScope = AiScope> = {
   source: "GEMINI" | "TEMPLATE";
   /** Placeholder sudah diganti nilai tampilan, termasuk nama pos asli. */
   content: OutputByScope[S];
+  /**
+   * Penjelasan risiko tab Runway, ditulis server dari kode alasan risiko
+   * (K28), sama untuk Gemini dan template. null untuk scope lain.
+   */
+  riskExplanation: string | null;
   status: NarrativeStatus;
   /** Epoch milidetik saat jeda selesai, hanya untuk COOLDOWN. */
   retryAt: number | null;
@@ -262,6 +269,10 @@ function makeView<S extends AiScope>(
     scope,
     source: args.source,
     content: renderContent(args.raw, ctx.display),
+    riskExplanation:
+      scope === "RUNWAY"
+        ? riskExplanation(ctx.payload as RunwayPayload)
+        : null,
     status: args.status,
     retryAt: args.retryAt ?? null,
     lastFailed: args.lastFailed ?? false,
@@ -429,9 +440,16 @@ async function callAndStore<S extends AiScope>(
     // Sudah lolos validate di pemanggil; diulang untuk mendapat nilai bertipe.
     const result = validateOutput(scope, outcome.data, ctx.display);
     if (result.ok) accepted = result.value;
+    if (outcome.usedFallback)
+      log("narasi dibuat model cadangan", {
+        scope,
+        model: outcome.model,
+        attempts: outcome.attempts,
+      });
   } else {
     log("panggilan Gemini gagal", {
       scope,
+      model: outcome.model,
       failure: outcome.failure,
       detail: outcome.detail,
       attempts: outcome.attempts,

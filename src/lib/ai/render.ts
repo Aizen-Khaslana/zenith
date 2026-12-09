@@ -1,7 +1,11 @@
 // Placeholder narasi AI dan template (docs/KEPUTUSAN.md K14). Nilai diformat
 // server: Rupiah, persen, dan tanggal Indonesia. Fungsi murni.
 
-import { AI_LABEL_MAX_CHARS, AI_MAX_LABELS } from "@/lib/config/constants";
+import {
+  AI_DAILY_UNIT,
+  AI_LABEL_MAX_CHARS,
+  AI_MAX_LABELS,
+} from "@/lib/config/constants";
 import { formatLongDate } from "@/lib/format/date";
 import {
   EXPENSE_TIER_LABELS,
@@ -21,6 +25,7 @@ import type {
   DashboardPayload,
   PayloadByScope,
   RunwayPayload,
+  SavingScenario,
 } from "./payload";
 
 export type PlaceholderMap = Record<string, string>;
@@ -30,6 +35,34 @@ export const PLACEHOLDER_PATTERN = /\{([a-z0-9_]+)\}/g;
 
 const RUNWAY_DECIMALS = 1;
 const ELLIPSIS = "…";
+
+/**
+ * Placeholder bernilai Rupiah per hari (K28): akhiran _per_hari, batas aman
+ * harian, dan rata-rata pengeluaran per hari. Dirender bersama satuannya.
+ */
+export function isDailyPlaceholder(name: string): boolean {
+  return (
+    name.endsWith("_per_hari") ||
+    name === "batas_aman_harian" ||
+    name === "burn_rate"
+  );
+}
+
+function daily(value: number): string {
+  return `${formatRupiah(value)} ${AI_DAILY_UNIT.akhiran}`;
+}
+
+function scenarios(
+  map: PlaceholderMap,
+  list: readonly SavingScenario[],
+  onlyPositive: boolean,
+) {
+  list.forEach((s, i) => {
+    if (onlyPositive && s.hemat_per_hari <= 0) return;
+    map[`skenario_${i + 1}_pangkas`] = formatPercent(s.pangkas_persen);
+    map[`skenario_${i + 1}_hemat_per_hari`] = daily(s.hemat_per_hari);
+  });
+}
 
 function count(value: number): string {
   return formatDecimal(value, 0);
@@ -93,7 +126,7 @@ function dashboard(
   map.sisa_hari = count(p.sisa_hari);
   // Tanpa batas aman (saldo habis) selisih terhadap batas tidak bermakna (K27).
   if (p.batas_aman_harian !== null)
-    map.kelebihan_per_hari = formatRupiah(p.kelebihan_per_hari);
+    map.kelebihan_per_hari = daily(p.kelebihan_per_hari);
   setIf(map, "runway_hari", runwayDays(p.runway_hari));
   setIf(
     map,
@@ -122,8 +155,10 @@ function dashboard(
   setIf(
     map,
     "batas_aman_harian",
-    p.batas_aman_harian === null ? null : formatRupiah(p.batas_aman_harian),
+    p.batas_aman_harian === null ? null : daily(p.batas_aman_harian),
   );
+  // Hanya skenario dengan penghematan nyata yang ditawarkan untuk saran (K28).
+  scenarios(map, p.skenario_hemat, true);
   return map;
 }
 
@@ -163,23 +198,20 @@ function analisis(
     map.pos_tersering_tier = EXPENSE_TIER_LABELS[p.pos_tersering.tier];
     map.pos_tersering_transaksi = count(p.pos_tersering.jumlah_transaksi);
   }
-  p.skenario_hemat.forEach((s, i) => {
-    map[`skenario_${i + 1}_pangkas`] = formatPercent(s.pangkas_persen);
-    map[`skenario_${i + 1}_hemat_per_hari`] = formatRupiah(s.hemat_per_hari);
-  });
+  scenarios(map, p.skenario_hemat, false);
   return map;
 }
 
 function runway(p: RunwayPayload): PlaceholderMap {
   const map = common(p);
   map.saldo_sekarang = formatRupiah(p.saldo_sekarang);
-  map.burn_rate = formatRupiah(p.burn_rate);
+  map.burn_rate = daily(p.burn_rate);
   map.status_runway = REGRESSION_STATUS_LABELS[p.status_runway];
   map.tingkat_risiko = RISK_LEVEL_LABELS[p.tingkat_risiko];
   map.sisa_hari = count(p.sisa_hari);
   // Tanpa batas aman (saldo habis) selisih terhadap batas tidak bermakna (K27).
   if (p.batas_aman_harian !== null)
-    map.kelebihan_per_hari = formatRupiah(p.kelebihan_per_hari);
+    map.kelebihan_per_hari = daily(p.kelebihan_per_hari);
   setIf(map, "runway_hari", runwayDays(p.runway_hari));
   setIf(
     map,
@@ -190,7 +222,7 @@ function runway(p: RunwayPayload): PlaceholderMap {
   setIf(
     map,
     "batas_aman_harian",
-    p.batas_aman_harian === null ? null : formatRupiah(p.batas_aman_harian),
+    p.batas_aman_harian === null ? null : daily(p.batas_aman_harian),
   );
   return map;
 }

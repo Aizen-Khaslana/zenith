@@ -54,14 +54,12 @@ const GOOD = {
     ],
     rekomendasi: [
       {
-        aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari} per hari.",
+        aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
       },
     ],
   },
   RUNWAY: {
     ringkasan: "Saldo {saldo_sekarang} tidak cukup sampai akhir bulan.",
-    penjelasan_risiko:
-      "Belanja harian melewati batas aman sebesar {kelebihan_per_hari}.",
     langkah: [{ aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." }],
   },
 } as const;
@@ -216,12 +214,12 @@ describe("validator isi (K27)", () => {
 });
 
 describe("placeholder baru dan penanda kartu (K27)", () => {
-  test("kelebihan_per_hari tersedia di DASHBOARD dan RUNWAY sebagai nominal", () => {
+  test("kelebihan_per_hari tersedia di DASHBOARD dan RUNWAY sebagai nominal harian", () => {
     for (const scope of ["DASHBOARD", "RUNWAY"] as const) {
       const { display } = setup(scope);
-      expect(display.kelebihan_per_hari).toMatch(/^Rp/);
+      expect(display.kelebihan_per_hari).toMatch(/^Rp[\d.]+ per hari$/);
     }
-    expect(placeholderUnit("kelebihan_per_hari")).toBe("RUPIAH");
+    expect(placeholderUnit("kelebihan_per_hari")).toBe("RUPIAH_HARIAN");
   });
 
   test("pos_tersering: nama asli hanya di tampilan, jumlah berupa angka", () => {
@@ -246,7 +244,7 @@ describe("placeholder baru dan penanda kartu (K27)", () => {
   });
 
   test.each(AI_SCOPES.map((s) => [s]))(
-    "%s: placeholder kartu ditandai, yang lain tidak",
+    "%s: setiap placeholder punya arti di pesan ke model",
     (scope) => {
       const { payload, display } = setup(scope);
       const message = buildUserMessage(scope, payload);
@@ -255,9 +253,6 @@ describe("placeholder baru dan penanda kartu (K27)", () => {
           .split("\n")
           .find((l) => l.startsWith(`{${name}}: `));
         expect(line).toBeDefined();
-        expect(line!.includes("sudah tampil di kartu")).toBe(
-          isCardPlaceholder(scope, name),
-        );
       }
     },
   );
@@ -303,15 +298,6 @@ describe("template mengikuti prinsip yang sama (K27)", () => {
     },
   );
 
-  test("penjelasan risiko RUNWAY tidak mengulang chip atau tanggal habis", () => {
-    for (const condition of CONDITIONS) {
-      const { payload } = setup("RUNWAY", condition);
-      const t = buildTemplate("RUNWAY", payload);
-      expect(t.penjelasan_risiko).not.toMatch(
-        /\{tingkat_risiko\}|\{tanggal_habis\}|risiko (tinggi|sedang|rendah)/i,
-      );
-    }
-  });
 });
 
 describe("baris lama ai_feedbacks (PROMPT_VERSION 2.x)", () => {
