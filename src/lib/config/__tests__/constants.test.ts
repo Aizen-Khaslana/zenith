@@ -24,8 +24,6 @@ const LAMPIRAN_C = {
   MAX_DIRECTORIES_PER_USER: 10,
   MAX_DIRECTORY_NAME_LENGTH: 100,
   MAX_TARGET_TITLE_LENGTH: 60,
-  // K33 (B1.2): 1,5 x p95 terukur, dibatasi 15 sampai 25 detik.
-  AI_TIMEOUT_MS: 25_000,
   AI_MAX_RETRY: 2,
   // K28 (B1.1): 1 panggilan awal + 2 ulang galat sementara + 1 ulang validasi.
   AI_MAX_CALLS_PER_REQUEST: 4,
@@ -43,6 +41,9 @@ const LAMPIRAN_C = {
 // Pengecualian: konstanta di luar Lampiran C yang disetujui pemilik produk.
 // Tambah di sini hanya dengan kode keputusan pada PRD Bagian 10.3.
 const EXCEPTIONS = {
+  // K34 (B1.3): AI_TIMEOUT_MS Lampiran C diganti timeout per model.
+  AI_TIMEOUT_UTAMA_MS: 12_000,
+  AI_TIMEOUT_CADANGAN_MS: 25_000,
   // K-75: panjang maksimal file_name pada PRD 6.1.
   MAX_FILE_NAME_LENGTH: 100,
   // docs/KEPUTUSAN.md K11 sampai K15, K22, dan K24 (Sesi A, mengalahkan PRD).
@@ -55,7 +56,8 @@ const EXCEPTIONS = {
   AI_RETRY_BACKOFF_MS: 1_000,
   AI_COOLDOWN_MS: { DASHBOARD: 300_000, ANALISIS: 60_000, RUNWAY: 60_000 },
   // K33 (B1.2): whitelist rekomendasi ANALISIS dan larangan status di ringkasan.
-  PROMPT_VERSION: "3.2.0",
+  // K34 (B1.3): daftar putih langkah RUNWAY dan validator satuan hari.
+  PROMPT_VERSION: "3.3.0",
   AI_SAVING_CUT_PERCENTS: [25, 50],
   AI_TREND_STABLE_PERCENT: 5,
   AI_OUTPUT_LIMITS: {
@@ -133,7 +135,11 @@ const EXCEPTIONS = {
     sapaan: ["halo", "hai", "selamat"],
     pengisi: ["mari", "berikut", "perlu diketahui"],
     samar: ["kategori utama"],
-    istilahTeknis: ["skenario pangkas", "skenario pemangkasan", "skenario hemat"],
+    istilahTeknis: [
+      "skenario pangkas",
+      "skenario pemangkasan",
+      "skenario hemat",
+    ],
     judulGenerik: [
       "ringkasan keuangan",
       "ringkasan arus kas",
@@ -150,13 +156,20 @@ const EXCEPTIONS = {
     "skenario_n_pangkas",
     "skenario_n_hemat_per_hari",
   ],
+  AI_RUNWAY_LANGKAH_PLACEHOLDERS: ["batas_aman_harian", "kelebihan_per_hari"],
   AI_ANALISIS_REKOMENDASI_PLACEHOLDERS: [
     "skenario_n_pangkas",
     "skenario_n_hemat_per_hari",
   ],
   AI_DAILY_UNIT: {
     akhiran: "per hari",
-    ikutanTerlarang: ["per hari", "sehari", "tiap hari", "setiap hari", "/hari"],
+    ikutanTerlarang: [
+      "per hari",
+      "sehari",
+      "tiap hari",
+      "setiap hari",
+      "/hari",
+    ],
   },
   AI_FREQUENT_MIN_COUNT: 2,
   AI_CATEGORY_WORDS: ["primer", "sekunder", "tersier"],

@@ -216,13 +216,15 @@ export function runwayTemplate(p: RunwayPayload): RunwayOutput {
 
   const over = overLimit(p);
 
+  // K34: langkah hanya memakai daftar putih AI_RUNWAY_LANGKAH_PLACEHOLDERS.
+  // Tanpa batas aman (saldo nol atau negatif) langkah ditulis tanpa nominal.
   const langkah: { aksi: string }[] = [];
   if (p.batas_aman_harian === null) {
     langkah.push({
-      aksi: "Tunda belanja Tersier sampai pemasukan baru menutup pengeluaran {burn_rate}.",
+      aksi: "Tunda belanja Tersier sampai ada pemasukan baru.",
     });
     langkah.push({
-      aksi: "Catat setiap pengeluaran agar rata-rata {burn_rate} terpantau.",
+      aksi: "Catat setiap pengeluaran agar polanya mudah dipantau.",
     });
   } else {
     langkah.push({
@@ -233,8 +235,10 @@ export function runwayTemplate(p: RunwayPayload): RunwayOutput {
     langkah.push({
       aksi:
         p.tingkat_risiko === "RENDAH"
-          ? "Sisihkan sebagian saldo {saldo_sekarang} sebagai cadangan akhir bulan."
-          : "Tunda belanja Tersier agar rata-rata harian turun dari {burn_rate}.",
+          ? "Simpan sisa jatah harian di bawah {batas_aman_harian} sebagai cadangan akhir bulan."
+          : over
+            ? "Tunda belanja Tersier agar pengeluaran harian kembali di bawah {batas_aman_harian}."
+            : "Tunda belanja Tersier agar pengeluaran harian tetap di bawah {batas_aman_harian}.",
     });
   }
 

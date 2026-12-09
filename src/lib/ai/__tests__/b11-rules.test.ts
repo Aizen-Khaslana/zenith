@@ -79,7 +79,7 @@ describe("butir 1: placeholder per bidang", () => {
     for (const scope of AI_SCOPES) expect(issues(scope, {})).toEqual([]);
   });
 
-  test("RUNWAY: placeholder kartu ditolak di ringkasan, diterima di langkah", () => {
+  test("RUNWAY: placeholder kartu ditolak di ringkasan dan, sejak K34, di langkah", () => {
     for (const name of [
       "runway_hari",
       "tanggal_habis",
@@ -97,7 +97,7 @@ describe("butir 1: placeholder per bidang", () => {
           { aksi: "Turunkan belanja Tersier dari rata-rata {burn_rate}." },
         ],
       }),
-    ).toEqual([]);
+    ).toContain("langkah.0.aksi: placeholder tidak dikenal {burn_rate}");
   });
 
   test("DASHBOARD dan ANALISIS: placeholder kartu ditolak di judul, poin, ringkasan, dan temuan", () => {

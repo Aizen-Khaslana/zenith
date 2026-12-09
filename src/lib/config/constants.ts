@@ -55,12 +55,18 @@ export const MAX_TARGET_TITLE_LENGTH = 60;
 
 // AI (FR-07b)
 /**
- * Batas waktu satu panggilan Gemini dalam milidetik (K33): 1,5 kali p95
- * durasi panggilan berhasil hasil pengukuran B1.2 (24,5 detik gabungan kedua
- * model), dibulatkan ke atas dan dibatasi 15 sampai 25 detik. Panggilan
- * memakai min(nilai ini, sisa anggaran).
+ * Batas waktu satu panggilan model utama (`AI_MODEL_NAME`) dalam milidetik
+ * (K34): sekitar dua kali p95 panggilan selesai model utama pada uji B1.2
+ * (3,8 sampai 5,9 detik), agar panggilan yang menggantung tidak menghabiskan
+ * anggaran. Panggilan memakai min(nilai ini, sisa anggaran).
  */
-export const AI_TIMEOUT_MS = 25_000;
+export const AI_TIMEOUT_UTAMA_MS = 12_000;
+/**
+ * Batas waktu satu panggilan model cadangan (`AI_FALLBACK_MODEL_NAME`) dalam
+ * milidetik (K34): p95 panggilan selesai model cadangan pada uji B1.2 sampai
+ * 25,7 detik. Panggilan memakai min(nilai ini, sisa anggaran).
+ */
+export const AI_TIMEOUT_CADANGAN_MS = 25_000;
 /**
  * Percobaan ulang untuk galat sementara (HTTP 503, 429, 5xx lain, galat
  * jaringan, timeout). Penghitungnya terpisah dari percobaan ulang validasi (K28).
@@ -129,7 +135,7 @@ export const AI_COOLDOWN_MS = {
   RUNWAY: 60_000,
 } as const;
 /** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
-export const PROMPT_VERSION = "3.2.0";
+export const PROMPT_VERSION = "3.3.0";
 /** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
 export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 /**
@@ -274,6 +280,17 @@ export const AI_DASHBOARD_SARAN_PLACEHOLDERS = [
 export const AI_ANALISIS_REKOMENDASI_PLACEHOLDERS = [
   "skenario_n_pangkas",
   "skenario_n_hemat_per_hari",
+] as const;
+/**
+ * Daftar putih placeholder untuk langkah RUNWAY (K34): hanya target harian ke
+ * depan. Rata-rata pengeluaran (burn_rate), saldo, total, dan nominal pos
+ * tidak ditawarkan. Payload RUNWAY tidak memuat skenario hemat, jadi
+ * skenario_n_* tidak termasuk. batas_aman_harian hanya ada bila saldo positif;
+ * kelebihan_per_hari hanya bila batas aman ada.
+ */
+export const AI_RUNWAY_LANGKAH_PLACEHOLDERS = [
+  "batas_aman_harian",
+  "kelebihan_per_hari",
 ] as const;
 /**
  * Satuan placeholder bernilai harian (K28). Ditempel saat dirender, jadi teks

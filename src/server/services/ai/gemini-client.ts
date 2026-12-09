@@ -21,7 +21,8 @@ import {
   AI_RETRY_JITTER_MS,
   AI_TEMPERATURE,
   AI_THINKING_LEVEL,
-  AI_TIMEOUT_MS,
+  AI_TIMEOUT_CADANGAN_MS,
+  AI_TIMEOUT_UTAMA_MS,
   AI_TOTAL_BUDGET_MS,
 } from "@/lib/config/constants";
 
@@ -81,7 +82,11 @@ export type GeminiFailure =
   | "INVALID_OUTPUT"
   | "BUDGET_EXCEEDED";
 
-/** `model` adalah model pada percobaan terakhir; `usedFallback` benar bila model cadangan dipakai. */
+/**
+ * `model` adalah model pada percobaan terakhir, yaitu model yang menghasilkan
+ * keluaran bila berhasil; `usedFallback` benar bila model itu model cadangan
+ * (K34: permintaan bisa kembali ke model utama setelah memakai cadangan).
+ */
 export type GeminiOutcome =
   | {
       ok: true;
@@ -131,7 +136,10 @@ export type GeminiCallerOptions = {
   model?: string;
   /** Model setelah HTTP 503 pertama; null mematikan model cadangan. */
   fallbackModel?: string | null;
-  timeoutMs?: number;
+  /** Batas waktu satu panggilan model utama (K34). */
+  primaryTimeoutMs?: number;
+  /** Batas waktu satu panggilan model cadangan (K34). */
+  fallbackTimeoutMs?: number;
   /** Batas total panggilan per permintaan. */
   maxCalls?: number;
   /** Percobaan ulang galat sementara (503, 429, jaringan, timeout). */
@@ -279,7 +287,8 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
     opts.fallbackModel === undefined
       ? AI_FALLBACK_MODEL_NAME
       : opts.fallbackModel;
-  const timeoutMs = opts.timeoutMs ?? AI_TIMEOUT_MS;
+  const primaryTimeoutMs = opts.primaryTimeoutMs ?? AI_TIMEOUT_UTAMA_MS;
+  const fallbackTimeoutMs = opts.fallbackTimeoutMs ?? AI_TIMEOUT_CADANGAN_MS;
   const maxCalls = opts.maxCalls ?? AI_MAX_CALLS_PER_REQUEST;
   const maxTransientRetry = opts.maxTransientRetry ?? AI_MAX_RETRY;
   const maxValidationRetry = opts.maxValidationRetry ?? AI_MAX_VALIDATION_RETRY;
@@ -314,7 +323,32 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
     let transientRetries = 0;
     let validationRetries = 0;
     let model = primaryModel;
-    let usedFallback = false;
+    // K34: penanda kuota harian habis per model, hanya untuk permintaan ini.
+    // Model yang sudah habis tidak dipilih lagi.
+    let primaryExhausted = false;
+    let fallbackExhausted = false;
+    const isFallback = (m: string) =>
+      fallbackModel !== null && m === fallbackModel;
+    const switchTo = (next: string) => {
+      opts.onModelSwitch?.(model, next, attempts);
+      model = next;
+    };
+    /** Jeda mundur sebelum percobaan berikutnya; false bila harus berhenti. */
+    const backoff = async (): Promise<boolean> => {
+      if (attempts >= maxCalls) return true;
+      const wait =
+        backoffMs * 2 ** (Math.max(transientRetries, 1) - 1) +
+        Math.floor(random() * jitterMs);
+      // K33: jangan menunggu bila sesudahnya anggaran tidak cukup untuk satu
+      // percobaan lagi.
+      if (budgetMs - elapsed() - wait < minAttemptMs) {
+        stopReason = "sisa anggaran setelah jeda kurang dari batas minimum";
+        last = { failure: "BUDGET_EXCEEDED", detail: last.detail };
+        return false;
+      }
+      if (wait > 0) await sleep(wait);
+      return true;
+    };
     let last: { failure: GeminiFailure; detail: string } = {
       failure: "BUDGET_EXCEEDED",
       detail: "Anggaran waktu habis sebelum percobaan",
@@ -348,7 +382,11 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
               reject(new AttemptTimeout());
               controller.abort();
             },
-            Math.min(timeoutMs, remaining),
+            // K34: timeout per model, dibatasi sisa anggaran.
+            Math.min(
+              isFallback(model) ? fallbackTimeoutMs : primaryTimeoutMs,
+              remaining,
+            ),
           );
         });
         const response = await Promise.race([
@@ -380,7 +418,7 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
             failure: "INVALID_RESPONSE",
             detail: `Respons tanpa teks (finishReason ${reason})`,
             model,
-            usedFallback,
+            usedFallback: isFallback(model),
             attempts,
             latencyMs: elapsed(),
           });
@@ -397,7 +435,7 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
             failure: "INVALID_RESPONSE",
             detail: "JSON tidak valid",
             model,
-            usedFallback,
+            usedFallback: isFallback(model),
             attempts,
             latencyMs: elapsed(),
           });
@@ -409,7 +447,7 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
             ok: true,
             data,
             model,
-            usedFallback,
+            usedFallback: isFallback(model),
             attempts,
             latencyMs: elapsed(),
           });
@@ -424,39 +462,48 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
         logAttempt(result);
         last = { failure, detail: describe(error, redact) };
         opts.onAttemptError?.(last.detail, attempts, model);
-        if (!retry || transientRetries >= maxTransientRetry) break;
+        if (!retry) break;
         if (result === "429_harian") {
-          // K33: kuota harian per model. Model cadangan dicoba langsung tanpa
-          // jeda; bila model cadangan juga habis, berhenti.
-          if (!fallbackModel || model === fallbackModel) {
+          // K34: kuota harian habis menandai model itu, bukan percobaan ulang
+          // model yang sama, jadi tidak dihitung AI_MAX_RETRY. Batas panggilan
+          // dan anggaran tetap berlaku.
+          if (isFallback(model)) {
+            fallbackExhausted = true;
+            if (primaryExhausted) {
+              stopReason = "kedua_model_habis";
+              break;
+            }
+            // Model utama hanya gagal sementara: kembali dengan jeda mundur.
+            switchTo(primaryModel);
+            if (!(await backoff())) break;
+            continue;
+          }
+          primaryExhausted = true;
+          if (fallbackModel === null) {
             stopReason = "kuota harian habis pada model terakhir";
             break;
           }
-          transientRetries += 1;
-          opts.onModelSwitch?.(model, fallbackModel, attempts);
-          model = fallbackModel;
-          usedFallback = true;
-          continue;
-        }
-        transientRetries += 1;
-        if (result === "503" && fallbackModel && model !== fallbackModel) {
-          opts.onModelSwitch?.(model, fallbackModel, attempts);
-          model = fallbackModel;
-          usedFallback = true;
-        }
-        if (attempts < maxCalls) {
-          const wait =
-            backoffMs * 2 ** (transientRetries - 1) +
-            Math.floor(random() * jitterMs);
-          // K33: jangan menunggu bila sesudahnya anggaran tidak cukup untuk
-          // satu percobaan lagi.
-          if (budgetMs - elapsed() - wait < minAttemptMs) {
-            stopReason = "sisa anggaran setelah jeda kurang dari batas minimum";
-            last = { failure: "BUDGET_EXCEEDED", detail: last.detail };
+          if (fallbackExhausted) {
+            stopReason = "kedua_model_habis";
             break;
           }
-          if (wait > 0) await sleep(wait);
+          // K33: model cadangan dicoba langsung tanpa jeda.
+          switchTo(fallbackModel);
+          continue;
         }
+        if (transientRetries >= maxTransientRetry) break;
+        transientRetries += 1;
+        // K28 dan K34: 503 di model utama beralih ke cadangan, kecuali kuota
+        // harian cadangan sudah habis.
+        if (
+          result === "503" &&
+          fallbackModel !== null &&
+          !isFallback(model) &&
+          !fallbackExhausted
+        ) {
+          switchTo(fallbackModel);
+        }
+        if (!(await backoff())) break;
       } finally {
         clearTimeout(timer);
       }
@@ -466,7 +513,7 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
       ok: false,
       ...last,
       model,
-      usedFallback,
+      usedFallback: isFallback(model),
       attempts,
       latencyMs: elapsed(),
     });

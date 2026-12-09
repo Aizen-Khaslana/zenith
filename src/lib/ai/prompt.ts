@@ -6,6 +6,7 @@ import {
   AI_CARD_PLACEHOLDERS,
   AI_ANALISIS_REKOMENDASI_PLACEHOLDERS,
   AI_DASHBOARD_SARAN_PLACEHOLDERS,
+  AI_RUNWAY_LANGKAH_PLACEHOLDERS,
   AI_DAILY_UNIT,
   AI_FORBIDDEN_PHRASES,
   AI_OUTPUT_LIMITS,
@@ -265,7 +266,9 @@ export type FieldRole = "judul" | "ringkasan" | "isi" | "saran";
  * Placeholder yang ditawarkan untuk satu peran field (K28, K33). Judul,
  * ringkasan, dan isi tidak mendapat placeholder kartu. Saran DASHBOARD hanya
  * mendapat daftar putih tindakan ke depan. Rekomendasi ANALISIS hanya mendapat
- * placeholder skenario dan placeholder kategori. Saran RUNWAY mendapat semua.
+ * placeholder skenario dan placeholder kategori. Langkah RUNWAY hanya
+ * mendapat daftar putih target harian (K34). Ketersediaan tiap nama mengikuti
+ * `names` (peta placeholder dari render.ts).
  */
 export function allowedPlaceholders(
   scope: AiScope,
@@ -280,8 +283,11 @@ export function allowedPlaceholders(
       (n) => whitelist.includes(genericName(n)) || n.endsWith("_tier"),
     );
   }
-  if (scope !== "DASHBOARD") return [...names];
-  const whitelist = AI_DASHBOARD_SARAN_PLACEHOLDERS as readonly string[];
+  const whitelist = (
+    scope === "RUNWAY"
+      ? AI_RUNWAY_LANGKAH_PLACEHOLDERS
+      : AI_DASHBOARD_SARAN_PLACEHOLDERS
+  ) as readonly string[];
   return names.filter((n) => whitelist.includes(genericName(n)));
 }
 
@@ -379,6 +385,22 @@ function analisisNominalNote(names: readonly string[]): string {
 }
 
 /**
+ * Aturan nominal langkah RUNWAY (K34). Contoh benar hanya ditulis bila batas
+ * aman memang ditawarkan.
+ */
+function runwayLangkahNote(names: readonly string[]): string {
+  const offered = allowedPlaceholders("RUNWAY", "saran", names).some((n) =>
+    isNominalUnit(placeholderUnit(n)),
+  );
+  const wrong =
+    'Salah: "Batasi pengeluaran harian sampai batas aman {burn_rate}." ({burn_rate} adalah rata-rata pengeluaran, bukan batas aman.)';
+  if (!offered) {
+    return `Daftar langkah tidak memuat placeholder nominal, jadi tulis langkah tanpa nominal dan tanpa menyebut saldo. ${wrong}`;
+  }
+  return `Nominal langkah hanya boleh berupa target harian dari daftar langkah, bukan rata-rata pengeluaran, saldo, atau total. Benar: "Tahan pengeluaran harian di bawah {batas_aman_harian}." ${wrong}`;
+}
+
+/**
  * User message per scope (K23): tugas, batas panjang, label kualitatif, NAMA
  * placeholder beserta artinya, dan daftar placeholder per bidang (K28). Nilai
  * placeholder, payload angka, dan nama pos tidak dikirim.
@@ -392,7 +414,9 @@ export function buildUserMessage<S extends AiScope>(
   const fokus =
     scope === "ANALISIS"
       ? `${brief.fokus} ${analisisNominalNote(names)}`
-      : brief.fokus;
+      : scope === "RUNWAY"
+        ? `${brief.fokus} ${runwayLangkahNote(names)}`
+        : brief.fokus;
   const list = names.map((n) => {
     const meaning = placeholderMeaning(n);
     if (meaning === null) throw new Error(`Arti placeholder {${n}} belum ada`);

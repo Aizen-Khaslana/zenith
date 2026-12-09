@@ -205,6 +205,24 @@ function hasDoubleDailyUnit(value: string): boolean {
   return false;
 }
 
+const DAY_WORD = /^\s+hari\b/i;
+const DOUBLE_DAY_WORD = /^\s+hari\s+hari\b/i;
+
+/**
+ * Masalah satuan setelah placeholder jumlah hari (K25, K34): kata "hari"
+ * wajib tepat satu kali sesudahnya.
+ */
+function dayUnitIssues(value: string): ("hilang" | "ganda")[] {
+  const found = new Set<"hilang" | "ganda">();
+  for (const m of value.matchAll(PLACEHOLDER_PATTERN)) {
+    if (placeholderUnit(m[1]!) !== "HARI") continue;
+    const after = value.slice(m.index + m[0].length);
+    if (!DAY_WORD.test(after)) found.add("hilang");
+    else if (DOUBLE_DAY_WORD.test(after)) found.add("ganda");
+  }
+  return [...found];
+}
+
 function isTierPlaceholder(name: string): boolean {
   return name === "tier_terbesar" || name.endsWith("_tier");
 }
@@ -251,6 +269,8 @@ function contentIssues(
     issues.push(`${field.path}: kata status tidak sesuai`);
   if (hasDoubleDailyUnit(field.value))
     issues.push(`${field.path}: satuan harian ganda`);
+  for (const problem of dayUnitIssues(field.value))
+    issues.push(`${field.path}: satuan hari ${problem}`);
   if (field.role === "judul" || field.role === "ringkasan") {
     const lower = field.value.trim().toLowerCase();
     if (P.judulGenerik.some((g) => lower.startsWith(g)))
