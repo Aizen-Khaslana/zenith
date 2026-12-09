@@ -14,6 +14,7 @@ import {
 import type { BoncosReport, MonthlyRecapItem } from "@/lib/engine/boncos";
 import type { SafeLimit } from "@/lib/engine/types";
 import { formatLongDate } from "@/lib/format/date";
+import { EXPENSE_TIER_LABELS } from "@/lib/format/labels";
 import { formatRupiah, formatRupiahCompact } from "@/lib/format/rupiah";
 
 type MonthlyRecapTeaserProps = {
@@ -52,13 +53,13 @@ export function MonthlyRecapTeaser({
             <span className="rounded-md bg-amber-50 px-3 py-1.5 text-amber-800">
               Paling Boncos:{" "}
               {boncos.topTier
-                ? `${boncos.topTier.tier} ${formatRupiahCompact(boncos.topTier.total)}`
+                ? `${EXPENSE_TIER_LABELS[boncos.topTier.tier]} ${formatRupiahCompact(boncos.topTier.total)}`
                 : "Belum ada"}
             </span>
             <span className="rounded-md bg-emerald-50 px-3 py-1.5 text-emerald-800">
               Paling Hemat:{" "}
               {latestMonth?.smallestExpense
-                ? `${latestMonth.smallestExpense.expenseTier} ${formatRupiahCompact(latestMonth.smallestExpense.amount)}`
+                ? `${EXPENSE_TIER_LABELS[latestMonth.smallestExpense.expenseTier]} ${formatRupiahCompact(latestMonth.smallestExpense.amount)}`
                 : "Belum ada"}
             </span>
             <span className="bg-muted text-foreground rounded-md px-3 py-1.5">
@@ -90,7 +91,8 @@ export function MonthlyRecapTeaser({
               {latestMonth ? ` · ${latestMonth.month}` : ""}
             </DialogTitle>
             <DialogDescription>
-              Ringkasan 4 poin utama untuk mengendalikan arus kas bulan berjalan.
+              Ringkasan 4 poin utama untuk mengendalikan arus kas bulan
+              berjalan.
             </DialogDescription>
           </DialogHeader>
 
@@ -109,7 +111,11 @@ export function MonthlyRecapTeaser({
                   </p>
                   <p className="text-muted-foreground text-xs">
                     {formatLongDate(latestMonth.largestExpense.date)} ·{" "}
-                    {latestMonth.largestExpense.expenseTier}
+                    {
+                      EXPENSE_TIER_LABELS[
+                        latestMonth.largestExpense.expenseTier
+                      ]
+                    }
                   </p>
                 </div>
               ) : (
@@ -133,7 +139,11 @@ export function MonthlyRecapTeaser({
                   </p>
                   <p className="text-muted-foreground text-xs">
                     {formatLongDate(latestMonth.smallestExpense.date)} ·{" "}
-                    {latestMonth.smallestExpense.expenseTier}
+                    {
+                      EXPENSE_TIER_LABELS[
+                        latestMonth.smallestExpense.expenseTier
+                      ]
+                    }
                   </p>
                 </div>
               ) : (

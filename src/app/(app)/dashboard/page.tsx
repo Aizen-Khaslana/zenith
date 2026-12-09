@@ -3,19 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DashboardTabs } from "@/app/_components/dashboard/dashboard-tabs";
+import { AiConsentProvider } from "@/app/_components/narasi/ai-consent";
 import { DirectoryBarSection } from "@/app/_components/dashboard/directory-bar-section";
 import { HeaderSection } from "@/app/_components/dashboard/header-section";
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { Button } from "@/components/ui/button";
 import { computeMonthlyRecap, detectBoncos } from "@/lib/engine/boncos";
 import { buildDailyExpenseSeries } from "@/lib/engine/regression";
+import { computeRiskLevel } from "@/lib/engine/risk";
 import { computeSafeLimit } from "@/lib/engine/safe-limit";
 import { jakartaToday } from "@/lib/date/calendar";
 import { requireSession } from "@/server/better-auth/require-session";
-import {
-  buildTemplateNarrative,
-  parseStructuredNarrative,
-} from "@/server/services/narrative-template";
+import type { NarrativeView } from "@/server/services/narrative-service";
 import { toEngineTransactions } from "@/server/services/analytics-reader";
 import { api } from "@/trpc/server";
 
@@ -109,9 +108,22 @@ export default async function DashboardPage({
     expenseTersier: analytics.expenseTersier,
   });
 
-  const narrative =
-    parseStructuredNarrative(detail.aiFeedback?.narrative) ??
-    buildTemplateNarrative(analytics, boncos, safeLimit);
+  const risk = computeRiskLevel({
+    runwayStatus: analytics.runwayStatus,
+    runwayDays: analytics.runwayDays,
+    currentBalance: analytics.currentBalance,
+    remainingDays: safeLimit.remainingDays,
+  });
+
+  // Narasi tersimpan atau template; Gemini hanya dipanggil dari klien (K9).
+  const directoryId = detail.directory.id;
+  const [dashboardNarrative, analisisNarrative, runwayNarrative, consent] =
+    await Promise.all([
+      api.narrative.get({ directoryId, scope: "DASHBOARD" }),
+      api.narrative.get({ directoryId, scope: "ANALISIS" }),
+      api.narrative.get({ directoryId, scope: "RUNWAY" }),
+      api.account.getAiConsent(),
+    ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -127,17 +139,28 @@ export default async function DashboardPage({
         }}
         options={withData.map((d) => ({ id: d.id, name: d.name }))}
       />
-      <DashboardTabs
-        key={detail.directory.id}
-        analytics={analytics}
-        openingBalance={detail.batch.openingBalance}
-        dailyExpenses={dailyExpenses}
-        boncos={boncos}
-        monthlyRecap={monthlyRecap}
-        safeLimit={safeLimit}
-        narrative={narrative}
-        warnings={dashboardWarnings(analytics, jakartaToday(new Date()))}
-      />
+      <AiConsentProvider
+        initialConsent={consent.consent}
+        available={consent.available}
+      >
+        <DashboardTabs
+          key={detail.directory.id}
+          directoryId={directoryId}
+          risk={risk}
+          narratives={{
+            dashboard: dashboardNarrative as NarrativeView<"DASHBOARD">,
+            analisis: analisisNarrative as NarrativeView<"ANALISIS">,
+            runway: runwayNarrative as NarrativeView<"RUNWAY">,
+          }}
+          analytics={analytics}
+          openingBalance={detail.batch.openingBalance}
+          dailyExpenses={dailyExpenses}
+          boncos={boncos}
+          monthlyRecap={monthlyRecap}
+          safeLimit={safeLimit}
+          warnings={dashboardWarnings(analytics, jakartaToday(new Date()))}
+        />
+      </AiConsentProvider>
     </div>
   );
 }

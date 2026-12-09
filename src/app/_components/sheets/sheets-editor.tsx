@@ -19,6 +19,7 @@ import { toast } from "sonner";
 
 import { CardThemeIcon } from "@/components/card-theme-icon";
 import { NativeSelect } from "@/components/native-select";
+import { SelectMenu } from "@/components/select-menu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -44,6 +45,11 @@ import {
   type IncomeSource,
   type TransactionType,
 } from "@/lib/domain/enums";
+import {
+  EXPENSE_TIER_LABELS,
+  INCOME_SOURCE_LABELS,
+  TRANSACTION_TYPE_LABELS,
+} from "@/lib/format/labels";
 import { formatRupiah } from "@/lib/format/rupiah";
 import { checkUploadFile } from "@/lib/import/file-check";
 import { amountTextToNumber, normalizeLabel } from "@/lib/import/normalize";
@@ -158,10 +164,8 @@ export function SheetsEditor({
         label: normalizeLabel(r.label),
         amount: r.amount.trim() === "" ? Number.NaN : numAmount,
         type: r.type,
-        expense_tier:
-          r.type === "PENGELUARAN" ? r.expense_tier || null : null,
-        income_source:
-          r.type === "PEMASUKAN" ? r.income_source || null : null,
+        expense_tier: r.type === "PENGELUARAN" ? r.expense_tier || null : null,
+        income_source: r.type === "PEMASUKAN" ? r.income_source || null : null,
       };
       const parsed = rowSchema.safeParse(candidate);
       if (parsed.success) {
@@ -329,7 +333,9 @@ export function SheetsEditor({
         setDirectoryName(file.name.replace(/\.[^.]+$/, ""));
       }
     } catch {
-      setUploadError("Gagal membaca isi berkas. Pastikan format sesuai template.");
+      setUploadError(
+        "Gagal membaca isi berkas. Pastikan format sesuai template.",
+      );
     }
   }
 
@@ -434,11 +440,14 @@ export function SheetsEditor({
                             "flex items-center gap-2 rounded-md border p-2 text-left text-xs transition",
                             p.bgClass,
                             cardTheme === t
-                              ? "border-primary ring-primary/30 ring-2 font-semibold"
+                              ? "border-primary ring-primary/30 font-semibold ring-2"
                               : p.borderClass,
                           )}
                         >
-                          <CardThemeIcon theme={t} className="size-4 shrink-0" />
+                          <CardThemeIcon
+                            theme={t}
+                            className="size-4 shrink-0"
+                          />
                           <span className="truncate">
                             {p.label.split("/")[0]?.trim()}
                           </span>
@@ -546,55 +555,43 @@ export function SheetsEditor({
                   <Label htmlFor="quick-type" className="text-xs">
                     Tipe
                   </Label>
-                  <NativeSelect
+                  <SelectMenu<TransactionType>
                     id="quick-type"
                     value={quickType}
-                    onChange={(e) =>
-                      setQuickType(e.target.value as TransactionType)
-                    }
-                    className="h-9 text-xs"
-                  >
-                    {TRANSACTION_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    onValueChange={setQuickType}
+                    options={TRANSACTION_TYPES.map((t) => ({
+                      value: t,
+                      label: TRANSACTION_TYPE_LABELS[t],
+                    }))}
+                    className="h-9"
+                  />
                 </div>
                 <div className="flex flex-col gap-1 lg:col-span-5">
                   <Label htmlFor="quick-cat" className="text-xs">
                     Kategori / Jenis
                   </Label>
                   {quickType === "PENGELUARAN" ? (
-                    <NativeSelect
+                    <SelectMenu<ExpenseTier>
                       id="quick-cat"
                       value={quickTier}
-                      onChange={(e) =>
-                        setQuickTier(e.target.value as ExpenseTier)
-                      }
-                      className="h-9 text-xs"
-                    >
-                      {EXPENSE_TIERS.map((tier) => (
-                        <option key={tier} value={tier}>
-                          {tier}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                      onValueChange={setQuickTier}
+                      options={EXPENSE_TIERS.map((tier) => ({
+                        value: tier,
+                        label: EXPENSE_TIER_LABELS[tier],
+                      }))}
+                      className="h-9"
+                    />
                   ) : (
-                    <NativeSelect
+                    <SelectMenu<IncomeSource>
                       id="quick-cat"
-                      value={quickSource}
-                      onChange={(e) =>
-                        setQuickSource(e.target.value as IncomeSource | "")
-                      }
-                      className="h-9 text-xs"
-                    >
-                      {INCOME_SOURCES.map((src) => (
-                        <option key={src} value={src}>
-                          {src}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                      value={quickSource || "INTERNAL"}
+                      onValueChange={setQuickSource}
+                      options={INCOME_SOURCES.map((src) => ({
+                        value: src,
+                        label: INCOME_SOURCE_LABELS[src],
+                      }))}
+                      className="h-9"
+                    />
                   )}
                 </div>
                 <Button
@@ -621,7 +618,9 @@ export function SheetsEditor({
                     <tr className="border-border border-b text-left font-semibold">
                       <th className="w-10 px-3 py-2.5 text-center">#</th>
                       <th className="w-36 px-2 py-2.5">Tanggal</th>
-                      <th className="min-w-[200px] px-2 py-2.5">Nama Transaksi</th>
+                      <th className="min-w-[200px] px-2 py-2.5">
+                        Nama Transaksi
+                      </th>
                       <th className="w-32 px-2 py-2.5">Nominal</th>
                       <th className="w-44 px-2 py-2.5">Tipe</th>
                       <th className="w-48 px-2 py-2.5">Jenis / Sumber</th>
@@ -698,7 +697,7 @@ export function SheetsEditor({
                             >
                               {TRANSACTION_TYPES.map((t) => (
                                 <option key={t} value={t}>
-                                  {t}
+                                  {TRANSACTION_TYPE_LABELS[t]}
                                 </option>
                               ))}
                             </NativeSelect>
@@ -721,7 +720,7 @@ export function SheetsEditor({
                                 <option value="">Pilih kategori...</option>
                                 {EXPENSE_TIERS.map((tier) => (
                                   <option key={tier} value={tier}>
-                                    {tier}
+                                    {EXPENSE_TIER_LABELS[tier]}
                                   </option>
                                 ))}
                               </NativeSelect>
@@ -730,8 +729,8 @@ export function SheetsEditor({
                                 value={row.income_source}
                                 onChange={(e) =>
                                   updateRow(row.id, {
-                                    income_source: e.target
-                                      .value as IncomeSource | "",
+                                    income_source: e.target.value as
+                                      IncomeSource | "",
                                   })
                                 }
                                 className="h-8 text-xs"
@@ -739,7 +738,7 @@ export function SheetsEditor({
                                 <option value="">Opsional (Internal)</option>
                                 {INCOME_SOURCES.map((src) => (
                                   <option key={src} value={src}>
-                                    {src}
+                                    {INCOME_SOURCE_LABELS[src]}
                                   </option>
                                 ))}
                               </NativeSelect>
@@ -899,19 +898,19 @@ export function SheetsEditor({
           <h2 className="text-sm font-semibold">Parameter Kesehatan</h2>
           <ul className="space-y-2 text-xs">
             <li className="flex items-center justify-between gap-2">
-              <span className="font-medium text-emerald-700">● HEALTHY</span>
+              <span className="text-status-sehat font-medium">● SEHAT</span>
               <span className="text-muted-foreground">
                 Surplus paling sedikit {HEALTHY_RATIO_PERCENT}%
               </span>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="font-medium text-amber-600">● CAUTION</span>
+              <span className="text-status-rawan font-medium">● RAWAN</span>
               <span className="text-muted-foreground">
                 Surplus 0% sampai di bawah {HEALTHY_RATIO_PERCENT}%
               </span>
             </li>
             <li className="flex items-center justify-between gap-2">
-              <span className="font-medium text-red-600">● CRITICAL</span>
+              <span className="text-status-kritis font-medium">● KRITIS</span>
               <span className="text-muted-foreground">Defisit</span>
             </li>
           </ul>
@@ -932,10 +931,7 @@ export function SheetsEditor({
               variant="outline"
               size="sm"
               onClick={() =>
-                downloadBlob(
-                  buildXlsxTemplateBlob(),
-                  "template-zenith.xlsx",
-                )
+                downloadBlob(buildXlsxTemplateBlob(), "template-zenith.xlsx")
               }
               className="justify-center gap-2 text-xs"
             >

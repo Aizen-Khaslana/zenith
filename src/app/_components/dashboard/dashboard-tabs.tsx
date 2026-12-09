@@ -6,7 +6,6 @@ import {
   ArrowUpRightIcon,
   LayoutDashboardIcon,
   PieChartIcon,
-  SparklesIcon,
   WalletIcon,
 } from "lucide-react";
 
@@ -31,9 +30,17 @@ import {
 } from "@/lib/engine/rounding";
 import type { EngineResult, SafeLimit } from "@/lib/engine/types";
 import { formatLongDate } from "@/lib/format/date";
+import {
+  EXPENSE_TIER_LABELS,
+  REGRESSION_STATUS_LABELS,
+} from "@/lib/format/labels";
 import { formatDecimal } from "@/lib/format/number";
 import { formatRupiah } from "@/lib/format/rupiah";
-import type { StructuredNarrative } from "@/server/services/narrative-template";
+import { DashboardSummarySection } from "@/app/_components/narasi/dashboard-summary-section";
+import { ScopeNarrativeSection } from "@/app/_components/narasi/scope-narrative-section";
+import { RiskChip } from "@/components/data-display/risk-chip";
+import type { RiskLevel } from "@/lib/engine/risk";
+import type { NarrativeView } from "@/server/services/narrative-service";
 
 import type { DashboardWarnings } from "./dashboard-warnings";
 import { EkgHealthCard } from "./ekg-health-card";
@@ -46,8 +53,14 @@ type DashboardTabsProps = {
   boncos: BoncosReport;
   monthlyRecap: readonly MonthlyRecapItem[];
   safeLimit: SafeLimit;
-  narrative: StructuredNarrative;
   warnings: DashboardWarnings;
+  directoryId: string;
+  risk: RiskLevel;
+  narratives: {
+    dashboard: NarrativeView<"DASHBOARD">;
+    analisis: NarrativeView<"ANALISIS">;
+    runway: NarrativeView<"RUNWAY">;
+  };
 };
 
 export function DashboardTabs({
@@ -57,8 +70,10 @@ export function DashboardTabs({
   boncos,
   monthlyRecap,
   safeLimit,
-  narrative,
   warnings,
+  directoryId,
+  risk,
+  narratives,
 }: DashboardTabsProps) {
   const ncfPercent = roundNcfPercent(analytics);
   const burnRate = roundBurnRate(analytics);
@@ -78,7 +93,10 @@ export function DashboardTabs({
 
   return (
     <Tabs defaultValue="ringkasan" className="gap-6">
-      <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+      {/* overflow-x-auto membuat overflow-y ikut auto, sehingga garis aktif
+          tab (after: bottom -5px) memunculkan scrollbar vertikal bertombol.
+          Sumbu Y dikunci dan scrollbar disembunyikan; tab tetap bisa digeser. */}
+      <TabsList className="w-full [scrollbar-width:none] justify-start overflow-x-auto overflow-y-hidden sm:w-fit [&::-webkit-scrollbar]:hidden">
         <TabsTrigger value="ringkasan" className="gap-1.5">
           <LayoutDashboardIcon className="size-3.5" />
           Ringkasan
@@ -94,40 +112,17 @@ export function DashboardTabs({
       </TabsList>
 
       {/* TAB 1: RINGKASAN */}
-      <TabsContent value="ringkasan" className="zenith-enter flex flex-col gap-6">
+      <TabsContent
+        value="ringkasan"
+        className="zenith-enter flex flex-col gap-6"
+      >
         <WarningList warnings={warnings.summary} />
-        {/* Baris 1: AI Highlight Boncos (mint soft + ilustrasi SVG) + Kartu Kesehatan EKG */}
+        {/* Baris 1: Ringkasan AI (K9) + Kartu Kesehatan EKG */}
         <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-          <section
-            className="relative flex flex-col justify-between gap-4 overflow-hidden rounded-xl border border-emerald-200/80 p-6 shadow-2xs"
-            style={{
-              background:
-                "linear-gradient(135deg var(--in-oklab), #ecfdf5 0%, #ffffff 60%, #d1fae5 100%)",
-            }}
-          >
-            {/* Aksen ilustrasi geometris halus */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 180 180"
-              className="pointer-events-none absolute -top-8 -right-8 size-44 text-emerald-500/10"
-              fill="currentColor"
-            >
-              <circle cx="90" cy="90" r="80" />
-              <circle cx="45" cy="125" r="45" className="text-emerald-600/10" />
-            </svg>
-            <div className="relative flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-emerald-700 shadow-xs">
-                <SparklesIcon className="size-3" />
-                Ringkasan Arus Kas
-              </span>
-            </div>
-            <p className="text-foreground relative text-lg/7 font-semibold">
-              {narrative.boncos_highlight}
-            </p>
-            <p className="text-muted-foreground relative text-xs">
-              {narrative.dashboard_summary}
-            </p>
-          </section>
+          <DashboardSummarySection
+            directoryId={directoryId}
+            initial={narratives.dashboard}
+          />
 
           <EkgHealthCard
             status={analytics.healthStatus}
@@ -209,11 +204,15 @@ export function DashboardTabs({
       </TabsContent>
 
       {/* TAB 2: ANALISIS KEUANGAN */}
-      <TabsContent value="analisis" className="zenith-enter flex flex-col gap-6">
-        <div className="bg-accent/70 border-border flex items-start gap-3 rounded-xl border p-4 text-sm">
-          <SparklesIcon className="mt-0.5 size-4 shrink-0 text-emerald-700" />
-          <p>{narrative.analisis_insight}</p>
-        </div>
+      <TabsContent
+        value="analisis"
+        className="zenith-enter flex flex-col gap-6"
+      >
+        <ScopeNarrativeSection
+          directoryId={directoryId}
+          scope="ANALISIS"
+          initial={narratives.analisis}
+        />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="bg-card border-border flex flex-col gap-5 rounded-xl border p-6">
@@ -295,7 +294,8 @@ export function DashboardTabs({
                               {i + 1}. {item.label}
                             </p>
                             <p className="text-muted-foreground text-xs">
-                              {item.tier} · {item.count} transaksi
+                              {EXPENSE_TIER_LABELS[item.tier]} · {item.count}{" "}
+                              transaksi
                             </p>
                           </div>
                           <span className="font-semibold tabular-nums">
@@ -320,11 +320,13 @@ export function DashboardTabs({
 
       {/* TAB 3: RUNWAY & PREDIKSI */}
       <TabsContent value="runway" className="zenith-enter flex flex-col gap-6">
+        <ScopeNarrativeSection
+          directoryId={directoryId}
+          scope="RUNWAY"
+          initial={narratives.runway}
+          aside={<RiskChip level={risk} />}
+        />
         <WarningList warnings={warnings.runway} />
-        <div className="bg-accent/70 border-border flex items-start gap-3 rounded-xl border p-4 text-sm">
-          <SparklesIcon className="mt-0.5 size-4 shrink-0 text-emerald-700" />
-          <p>{narrative.runway_insight}</p>
-        </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <StatCard
@@ -337,7 +339,7 @@ export function DashboardTabs({
             value={
               analytics.depletionDate
                 ? formatLongDate(analytics.depletionDate)
-                : analytics.regressionStatus.replace(/_/g, " ")
+                : REGRESSION_STATUS_LABELS[analytics.regressionStatus]
             }
             hint={
               analytics.slopeM !== null && analytics.interceptC !== null
@@ -352,10 +354,7 @@ export function DashboardTabs({
           runwayLabel={runwayHeadline(analytics.runwayStatus, runwayDays)}
         />
 
-        <ExpenseTrendCard
-          analytics={analytics}
-          dailyExpenses={dailyExpenses}
-        />
+        <ExpenseTrendCard analytics={analytics} dailyExpenses={dailyExpenses} />
       </TabsContent>
     </Tabs>
   );

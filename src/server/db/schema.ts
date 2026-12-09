@@ -222,7 +222,9 @@ export const aiFeedbacks = sqliteTable(
     batchId: text("batch_id")
       .notNull()
       .references(() => importBatches.id, { onDelete: "cascade" }),
-    scope: text("scope", { enum: ["ANALISIS", "SIMULASI"] }).notNull(),
+    scope: text("scope", {
+      enum: ["DASHBOARD", "ANALISIS", "RUNWAY", "SIMULASI"],
+    }).notNull(),
     source: text("source", { enum: ["GEMINI", "TEMPLATE"] }).notNull(),
     modelName: text("model_name"),
     narrative: text("narrative").notNull(),
@@ -231,9 +233,16 @@ export const aiFeedbacks = sqliteTable(
       enum: ["NO_CONSENT", "TIMEOUT", "API_ERROR", "GROUNDING_FAILED"],
     }),
     latencyMs: integer("latency_ms"),
+    // SHA-256 payload kanonik + scope + versi engine dan prompt (KEPUTUSAN K11).
+    inputHash: text("input_hash"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .$defaultFn(() => new Date()),
+    // Nullable agar ALTER TABLE ADD COLUMN aman untuk baris lama. Jeda coba
+    // ulang dihitung dari kolom ini, atau created_at bila kosong (K12).
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
   },
   (t) => [uniqueIndex("ai_feedbacks_batch_scope_uq").on(t.batchId, t.scope)],
 );

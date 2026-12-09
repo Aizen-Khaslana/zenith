@@ -1,7 +1,8 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
-// Nama variabel final mengikuti PRD K-18. GEMINI_API_KEY opsional sampai WP-08 (K-14).
+// Nama variabel final mengikuti PRD K-18. GEMINI_API_KEY opsional: tanpa kunci,
+// narasi AI memakai template (docs/KEPUTUSAN.md K12).
 export const env = createEnv({
   server: {
     DATABASE_URL: z.string().url(),

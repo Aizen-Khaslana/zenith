@@ -140,6 +140,17 @@
   html {
     @apply font-sans;
   }
+  /* Penanda kontrol yang bisa diklik (antislop R-39). */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     scale: 1;

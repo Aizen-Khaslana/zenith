@@ -33,7 +33,7 @@ export function EkgHealthCard({
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide">
+        <span className="text-muted-foreground flex items-center gap-2 text-[11px] font-semibold tracking-wide uppercase">
           <span className="relative flex size-2">
             <span
               className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"

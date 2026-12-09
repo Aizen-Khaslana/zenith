@@ -47,37 +47,54 @@ export function computeHealthStatus(
   return "CRITICAL";
 }
 
-/**
- * Indikator Saldo Sekarat (K1), dievaluasi berurutan dengan bilangan bulat:
- * saldo habis, saldo paling banyak SEKARAT_BALANCE_PERCENT dari (S_0 + I),
- * atau runway paling lama SEKARAT_RUNWAY_DAYS hari (S_now × N ≤ 3 × E).
- */
-export function computeSaldoSekarat({
-  openingBalance,
-  totalIncome,
-  totalExpense,
-  currentBalance,
-  dayCount,
-}: Pick<
+/** Kode pemicu Saldo Sekarat, urutan sama dengan pemeriksaan di bawah. */
+export type SekaratCode = "SALDO_HABIS" | "SALDO_RENDAH" | "RUNWAY_PENDEK";
+
+type SekaratInput = Pick<
   HealthInput,
   | "openingBalance"
   | "totalIncome"
   | "totalExpense"
   | "currentBalance"
   | "dayCount"
->): string | null {
+>;
+
+/**
+ * Indikator Saldo Sekarat (K1), dievaluasi berurutan dengan bilangan bulat:
+ * saldo habis, saldo paling banyak SEKARAT_BALANCE_PERCENT dari (S_0 + I),
+ * atau runway paling lama SEKARAT_RUNWAY_DAYS hari (S_now × N ≤ 3 × E).
+ */
+export function computeSaldoSekaratCode({
+  openingBalance,
+  totalIncome,
+  totalExpense,
+  currentBalance,
+  dayCount,
+}: SekaratInput): SekaratCode | null {
   const totalPool = openingBalance + totalIncome;
-  if (currentBalance <= 0) return "Saldo kas sudah habis atau minus.";
+  if (currentBalance <= 0) return "SALDO_HABIS";
   if (currentBalance * 100 <= SEKARAT_BALANCE_PERCENT * totalPool) {
-    return `Saldo tersisa paling banyak ${SEKARAT_BALANCE_PERCENT}% dari total dana masuk.`;
+    return "SALDO_RENDAH";
   }
   if (
     totalExpense > 0 &&
     currentBalance * dayCount <= SEKARAT_RUNWAY_DAYS * totalExpense
   ) {
-    return `Daya tahan kas (runway) tersisa ${SEKARAT_RUNWAY_DAYS} hari atau kurang.`;
+    return "RUNWAY_PENDEK";
   }
   return null;
+}
+
+const SEKARAT_MESSAGES: Record<SekaratCode, string> = {
+  SALDO_HABIS: "Saldo kas sudah habis atau minus.",
+  SALDO_RENDAH: `Saldo tersisa paling banyak ${SEKARAT_BALANCE_PERCENT}% dari total dana masuk.`,
+  RUNWAY_PENDEK: `Daya tahan kas (runway) tersisa ${SEKARAT_RUNWAY_DAYS} hari atau kurang.`,
+};
+
+/** Kalimat alasan Saldo Sekarat (kolom sekarat_reason), null bila aman. */
+export function computeSaldoSekarat(input: SekaratInput): string | null {
+  const code = computeSaldoSekaratCode(input);
+  return code ? SEKARAT_MESSAGES[code] : null;
 }
 
 export function computeHealth(input: HealthInput): HealthResult {

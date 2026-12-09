@@ -2,10 +2,16 @@
 import { createClient, type Client } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 
-import * as authSchema from "./auth-schema";
+import { accounts, sessions, users, verifications } from "./auth-schema";
 import * as domainSchema from "./schema";
 
-export const schema = { ...authSchema, ...domainSchema };
+export const schema = {
+  users,
+  sessions,
+  accounts,
+  verifications,
+  ...domainSchema,
+};
 
 export type Db = ReturnType<typeof drizzle<typeof schema, Client>>;
 

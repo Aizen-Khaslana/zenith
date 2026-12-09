@@ -98,8 +98,9 @@ export async function getDirectoryDetail(
       .from(simulations)
       .where(eq(simulations.batchId, batch.id))
       .orderBy(desc(simulations.updatedAt)),
+    // Kolom dipilih eksplisit agar aman sebelum migrasi 0005 diterapkan.
     db
-      .select()
+      .select({ narrative: aiFeedbacks.narrative })
       .from(aiFeedbacks)
       .where(
         and(

@@ -3,7 +3,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
-import * as authSchema from "@/server/db/auth-schema";
+import { betterAuthSchema } from "@/server/db/auth-schema";
 import { type Db } from "@/server/db/client";
 
 export type CreateAuthOptions = {
@@ -29,7 +29,7 @@ export function createAuth(db: Db, opts: CreateAuthOptions) {
     database: drizzleAdapter(db, {
       provider: "sqlite",
       usePlural: true,
-      schema: authSchema,
+      schema: betterAuthSchema,
     }),
     // Satu-satunya penyedia. emailAndPassword sengaja tidak diaktifkan.
     // Tanpa scope tambahan dan tanpa accessType "offline" (A.3 aturan 4).

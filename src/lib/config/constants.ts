@@ -60,10 +60,81 @@ export const AI_TIMEOUT_MS = 10_000;
 export const AI_MAX_RETRY = 2;
 /** Anggaran waktu total ringkasan AI dalam milidetik. */
 export const AI_TOTAL_BUDGET_MS = 25_000;
-/** Jumlah label transaksi maksimal yang dikirim ke AI. */
+/**
+ * Batas total panggilan Gemini per permintaan, mencakup percobaan ulang karena
+ * galat jaringan, kuota, timeout, dan keluaran tidak valid (K13 revisi).
+ */
+export const AI_MAX_CALLS_PER_REQUEST = AI_MAX_RETRY + 1;
+/** Percobaan ulang karena keluaran gagal validasi, di dalam batas di atas. */
+export const AI_MAX_VALIDATION_RETRY = 1;
+/**
+ * Jumlah pos teratas pada payload AI. Sejak Sesi A (K14) nama pos tidak
+ * dikirim; pos dikirim sebagai peringkat, tier, nominal, dan persen.
+ */
 export const AI_MAX_LABELS = 5;
-/** Panjang maksimal setiap label yang dikirim ke AI. */
+/** Panjang maksimal nama pos saat placeholder {pos_n} ditampilkan. */
 export const AI_LABEL_MAX_CHARS = 40;
+
+// AI Sesi A (docs/KEPUTUSAN.md K11 sampai K15)
+/**
+ * Nama model Gemini kelas Flash (K13, K22). Dipatok eksplisit, bukan alias
+ * "latest". Satu-satunya tempat nama model didefinisikan.
+ */
+export const AI_MODEL_NAME = "gemini-3.5-flash-lite";
+/** Suhu sampling Gemini (K13). */
+export const AI_TEMPERATURE = 0.3;
+/** Batas token keluaran Gemini (K13). */
+export const AI_MAX_OUTPUT_TOKENS = 1_024;
+/**
+ * Tingkat berpikir model seri 3.x (K22). Model 3.x menolak thinkingBudget 0;
+ * "minimal" menjaga token keluaran tetap cukup untuk JSON.
+ */
+export const AI_THINKING_LEVEL = "minimal";
+/** Jeda sebelum percobaan ulang galat jaringan atau kuota, dikali nomor percobaan. */
+export const AI_RETRY_BACKOFF_MS = 1_000;
+/** Jeda coba ulang setelah gagal per scope, dihitung dari updated_at (K12). */
+export const AI_COOLDOWN_MS = {
+  DASHBOARD: 300_000,
+  ANALISIS: 60_000,
+  RUNWAY: 60_000,
+} as const;
+/** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
+export const PROMPT_VERSION = "2.2.0";
+/** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
+export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
+/**
+ * arah_tren STABIL bila perubahan tren selama periode (|m| × N_hari) paling
+ * banyak persentase ini dari rata-rata pengeluaran harian.
+ */
+export const AI_TREND_STABLE_PERCENT = 5;
+/** Batas karakter keluaran setelah placeholder diganti, dan jumlah butir. */
+export const AI_OUTPUT_LIMITS = {
+  DASHBOARD: { judul: 80, poinMin: 2, poinMax: 3, poinTeks: 110, saran: 120 },
+  ANALISIS: {
+    ringkasan: 160,
+    temuan: 3,
+    temuanJudul: 50,
+    temuanDetail: 140,
+    rekomendasiMin: 2,
+    rekomendasiMax: 3,
+    aksi: 110,
+    /** Panduan untuk model, bukan batas validasi (K24). */
+    aksiKata: 12,
+  },
+  RUNWAY: {
+    ringkasan: 160,
+    penjelasanRisiko: 140,
+    langkahMin: 2,
+    langkahMax: 3,
+    aksi: 110,
+    /** Panduan untuk model, bukan batas validasi (K25). */
+    aksiKata: 12,
+  },
+} as const;
+/** Perkiraan panjang satu placeholder setelah dirender, untuk panduan prompt (K24). */
+export const AI_PLACEHOLDER_RENDER_CHARS = 12;
+/** Tingkat risiko TINGGI bila runway kurang dari jumlah hari ini (K15). */
+export const RISK_HIGH_RUNWAY_DAYS = 7;
 
 // Versi dan waktu
 /** Versi engine. Perbedaan dengan nilai tersimpan memicu hitung ulang (7.9). */

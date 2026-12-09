@@ -2,9 +2,17 @@
 // Format keluaran sesuai ai_feedbacks.narrative (Master Spec Bagian 3.4).
 
 import type { BoncosReport } from "@/lib/engine/boncos";
-import { roundBurnRate, roundNcfPercent, roundRunwayDays } from "@/lib/engine/rounding";
+import {
+  roundBurnRate,
+  roundNcfPercent,
+  roundRunwayDays,
+} from "@/lib/engine/rounding";
 import type { EngineResult, SafeLimit } from "@/lib/engine/types";
 import { formatLongDate } from "@/lib/format/date";
+import {
+  EXPENSE_TIER_LABELS,
+  REGRESSION_STATUS_LABELS,
+} from "@/lib/format/labels";
 import { formatPercent } from "@/lib/format/number";
 import { formatRupiah } from "@/lib/format/rupiah";
 
@@ -38,7 +46,7 @@ export function buildTemplateNarrative(
 
   const boncos_highlight =
     boncos.topTier && boncos.topItem
-      ? `Periode ini pengeluaran terbesar berasal dari kategori ${boncos.topTier.tier} (${formatPercent(Math.round(boncos.topTier.ratio * 1000) / 10)}), didominasi oleh pos "${boncos.topItem.label}" sebesar ${formatRupiah(boncos.topItem.total)}.`
+      ? `Periode ini pengeluaran terbesar berasal dari kategori ${EXPENSE_TIER_LABELS[boncos.topTier.tier]} (${formatPercent(Math.round(boncos.topTier.ratio * 1000) / 10)}), didominasi oleh pos "${boncos.topItem.label}" sebesar ${formatRupiah(boncos.topItem.total)}.`
       : "Belum ada pengeluaran tercatat pada periode data ini.";
 
   const limitNote =
@@ -60,7 +68,7 @@ export function buildTemplateNarrative(
     runway_insight =
       "Belum ada pengeluaran sehingga daya tahan kas tercatat tidak terhingga.";
   } else {
-    runway_insight = `Burn rate rata-rata ${formatRupiah(burn)} per hari dengan status regresi ${analytics.regressionStatus.toLowerCase().replace(/_/g, " ")}.`;
+    runway_insight = `Burn rate rata-rata ${formatRupiah(burn)} per hari dengan status prediksi ${REGRESSION_STATUS_LABELS[analytics.regressionStatus].toLowerCase()}.`;
   }
 
   return {

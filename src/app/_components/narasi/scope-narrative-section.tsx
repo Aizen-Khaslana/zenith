@@ -1,0 +1,188 @@
+"use client";
+
+import { LoaderCircleIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import type { AnalisisOutput, RunwayOutput } from "@/lib/ai/schema";
+import type { NarrativeView } from "@/server/services/narrative-service";
+import { api } from "@/trpc/react";
+
+import { useAiConsent } from "./ai-consent";
+import { NarrativeSourceBadge, narrativeStatusText } from "./narrative-parts";
+
+type TabScope = "ANALISIS" | "RUNWAY";
+
+const TITLES: Record<TabScope, string> = {
+  ANALISIS: "Ringkasan analisis",
+  RUNWAY: "Ringkasan umur saldo",
+};
+
+function AnalisisContent({ content }: { content: AnalisisOutput }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-base/7">{content.ringkasan}</p>
+      <div className="grid gap-3 md:grid-cols-3">
+        {content.temuan.map((t, i) => (
+          <div
+            key={i}
+            className="bg-muted/60 flex flex-col gap-1 rounded-lg p-4"
+          >
+            <h3 className="text-sm font-semibold">{t.judul}</h3>
+            <p className="text-muted-foreground text-sm">{t.detail}</p>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">Rekomendasi</h3>
+        <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+          {content.rekomendasi.map((r, i) => (
+            <li key={i}>{r.aksi}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function RunwayContent({ content }: { content: RunwayOutput }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-base/7">{content.ringkasan}</p>
+      <p className="text-muted-foreground text-sm">
+        {content.penjelasan_risiko}
+      </p>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-semibold">Langkah menjaga saldo</h3>
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
+          {content.langkah.map((l, i) => (
+            <li key={i}>{l.aksi}</li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Narasi tab Analisis Keuangan dan Runway dengan tombol "Generate analisis"
+ * (K9, K11). Tanpa persetujuan, tombol membuka dialog persetujuan (K10).
+ */
+export function ScopeNarrativeSection<S extends TabScope>({
+  directoryId,
+  scope,
+  initial,
+  aside,
+}: {
+  directoryId: string;
+  scope: S;
+  initial: NarrativeView<S>;
+  /** Elemen tambahan di baris judul, misalnya chip risiko. */
+  aside?: React.ReactNode;
+}) {
+  const { consent, available, requestConsent } = useAiConsent();
+  const [view, setView] = useState<NarrativeView<S>>(initial);
+  const [cooling, setCooling] = useState(
+    initial.status === "COOLDOWN" && initial.retryAt !== null,
+  );
+  const generate = api.narrative.generate.useMutation();
+  const utils = api.useUtils();
+
+  // Bila persetujuan dicabut, hasil Gemini diganti template dari server.
+  useEffect(() => {
+    if (consent === "GRANTED" || view.source !== "GEMINI") return;
+    let active = true;
+    void utils.client.narrative.get
+      .query({ directoryId, scope })
+      .then((next) => {
+        if (active) setView(next as NarrativeView<S>);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [consent, view.source, directoryId, scope, utils]);
+
+  // Tombol aktif lagi saat jeda coba ulang selesai (K12).
+  useEffect(() => {
+    if (view.status !== "COOLDOWN" || view.retryAt === null) {
+      setCooling(false);
+      return;
+    }
+    const wait = view.retryAt - Date.now();
+    if (wait <= 0) {
+      setCooling(false);
+      return;
+    }
+    setCooling(true);
+    const timer = setTimeout(() => setCooling(false), wait);
+    return () => clearTimeout(timer);
+  }, [view.status, view.retryAt]);
+
+  const run = () =>
+    generate.mutate(
+      { directoryId, scope },
+      { onSuccess: (next) => setView(next as NarrativeView<S>) },
+    );
+
+  const onClick = () => {
+    if (consent !== "GRANTED") {
+      requestConsent(run);
+      return;
+    }
+    run();
+  };
+
+  const done = view.status === "DONE" && consent === "GRANTED";
+  const unavailable =
+    !available || (view.status === "UNAVAILABLE" && consent === "GRANTED");
+  const pending = generate.isPending;
+  const statusText = done
+    ? null
+    : narrativeStatusText(view, { failedRequest: generate.isError });
+
+  return (
+    <section
+      aria-busy={pending}
+      className="bg-card border-border flex flex-col gap-4 rounded-xl border p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-base font-semibold">{TITLES[scope]}</h2>
+          <NarrativeSourceBadge source={view.source} />
+          {aside}
+        </div>
+        <Button
+          type="button"
+          onClick={onClick}
+          disabled={done || pending || unavailable || cooling}
+          className="min-h-11 gap-2 sm:min-h-9"
+        >
+          {pending ? (
+            <LoaderCircleIcon
+              aria-hidden="true"
+              className="size-4 animate-spin"
+            />
+          ) : null}
+          {done
+            ? "Analisis sudah dibuat"
+            : pending
+              ? "Membuat analisis"
+              : "Generate analisis"}
+        </Button>
+      </div>
+
+      {scope === "ANALISIS" ? (
+        <AnalisisContent content={view.content as AnalisisOutput} />
+      ) : (
+        <RunwayContent content={view.content as RunwayOutput} />
+      )}
+
+      {statusText ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          {statusText}
+        </p>
+      ) : null}
+    </section>
+  );
+}

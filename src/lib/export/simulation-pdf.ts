@@ -2,9 +2,13 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
-import type { ScenarioType } from "@/lib/domain/enums";
+import type { HealthStatus, ScenarioType } from "@/lib/domain/enums";
 import type { ReverseSimulationResult } from "@/lib/engine/reverse-simulation";
 import { formatDateRange } from "@/lib/format/date";
+import {
+  SCENARIO_TYPE_LABELS,
+  healthStatusBadgeLabel,
+} from "@/lib/format/labels";
 import { formatRupiah } from "@/lib/format/rupiah";
 
 export type SimulationPdfPayload = {
@@ -12,7 +16,7 @@ export type SimulationPdfPayload = {
   periodStart: string;
   periodEnd: string;
   currentBalance: number;
-  healthStatus: string;
+  healthStatus: HealthStatus;
   targetTitle: string;
   scenarioType: ScenarioType;
   targetAmount: number;
@@ -42,7 +46,7 @@ export function downloadSimulationPdf(data: SimulationPdfPayload) {
     68,
   );
   doc.text(
-    `Saldo Saat Ini: ${formatRupiah(data.currentBalance)} · Status Kesehatan: ${data.healthStatus}`,
+    `Saldo Saat Ini: ${formatRupiah(data.currentBalance)} · Status Kesehatan: ${healthStatusBadgeLabel(data.healthStatus)}`,
     40,
     84,
   );
@@ -52,10 +56,7 @@ export function downloadSimulationPdf(data: SimulationPdfPayload) {
     head: [["Parameter Target", "Nilai"]],
     body: [
       ["Nama Target", data.targetTitle],
-      [
-        "Jenis Skenario",
-        data.scenarioType === "BARANG_IMPIAN" ? "Barang Impian" : "Pelunasan Utang",
-      ],
+      ["Jenis Skenario", SCENARIO_TYPE_LABELS[data.scenarioType]],
       ["Nominal Target", formatRupiah(data.targetAmount)],
       ["Target Durasi", `${data.targetDays} hari`],
       ["Status Kelayakan", VERDICT_LABEL[data.result.verdict]],

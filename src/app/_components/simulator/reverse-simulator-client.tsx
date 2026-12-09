@@ -8,7 +8,7 @@ import {
   PlusIcon,
   ReceiptIcon,
   SaveIcon,
-  SparklesIcon,
+  NotebookPenIcon,
   TargetIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -18,7 +18,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Banner } from "@/components/feedback/banner";
-import { NativeSelect } from "@/components/native-select";
+import { SelectMenu } from "@/components/select-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,7 @@ import {
   MAX_TERSIER_CUT_PERCENT,
 } from "@/lib/engine/constants";
 import { downloadSimulationPdf } from "@/lib/export/simulation-pdf";
+import { SCENARIO_TYPE_LABELS } from "@/lib/format/labels";
 import { formatRupiah, formatRupiahCompact } from "@/lib/format/rupiah";
 import { simulationInputSchema } from "@/lib/schemas/simulation";
 import { cn } from "@/lib/utils";
@@ -151,7 +152,10 @@ function ProgressRow({
       </div>
       <div className="bg-muted h-2.5 w-full overflow-hidden rounded-full">
         <div
-          className={cn("h-full rounded-full transition-all duration-300", barColor)}
+          className={cn(
+            "h-full rounded-full transition-all duration-300",
+            barColor,
+          )}
           style={{ width: `${Math.min(100, Math.max(2, percent))}%` }}
         />
       </div>
@@ -457,19 +461,15 @@ export function ReverseSimulatorClient({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="sim-type">Jenis skenario</Label>
-              <NativeSelect
+              <SelectMenu<ScenarioType>
                 id="sim-type"
                 value={scenarioType}
-                onChange={(e) =>
-                  setScenarioType(e.target.value as ScenarioType)
-                }
-              >
-                {SCENARIO_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t === "BARANG_IMPIAN" ? "Barang Impian" : "Utang"}
-                  </option>
-                ))}
-              </NativeSelect>
+                onValueChange={setScenarioType}
+                options={SCENARIO_TYPES.map((t) => ({
+                  value: t,
+                  label: SCENARIO_TYPE_LABELS[t],
+                }))}
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -522,7 +522,7 @@ export function ReverseSimulatorClient({
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium">Geser Nominal Target</span>
-                <span className="font-semibold tabular-nums text-emerald-700">
+                <span className="font-semibold text-emerald-700 tabular-nums">
                   {formatRupiah(parsedAmountNum)}
                 </span>
               </div>
@@ -541,7 +541,7 @@ export function ReverseSimulatorClient({
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium">Geser Durasi Target</span>
-                <span className="font-semibold tabular-nums text-emerald-700">
+                <span className="font-semibold text-emerald-700 tabular-nums">
                   {parsedDaysNum} hari
                 </span>
               </div>
@@ -588,8 +588,10 @@ export function ReverseSimulatorClient({
 
       {liveResult ? (
         <div className="zenith-enter grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-          {/* Kiri: Diagnosis Kelayakan */}
-          <section className="bg-card border-border flex flex-col justify-between gap-5 rounded-xl border p-6 shadow-2xs">
+          {/* Kiri: Diagnosis Kelayakan. Tanpa justify-between dan tanpa
+              stretch grid, agar jarak antarblok tetap saat kolom kanan
+              memanjang (kartu Opsi Solusi pada Tidak Realistis, K18). */}
+          <section className="bg-card border-border flex flex-col gap-5 rounded-xl border p-6 shadow-2xs lg:self-start">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold">Diagnosis Kelayakan</h2>
@@ -663,17 +665,29 @@ export function ReverseSimulatorClient({
             {/* Catatan Simulasi */}
             <div className="rounded-lg border border-emerald-200/70 bg-emerald-50/70 p-4 text-xs">
               <p className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                <SparklesIcon className="size-3.5" />
+                <NotebookPenIcon aria-hidden="true" className="size-3.5" />
                 Catatan Simulasi
               </p>
-              <p className="text-foreground mt-1 leading-relaxed">
-                Sisihkan{" "}
-                <strong>
-                  {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
-                </strong>{" "}
-                setiap hari selama {parsedDaysNum} hari agar target{" "}
-                <strong>{title.trim() || "Anda"}</strong> tercapai tepat waktu.
-              </p>
+              {liveResult.verdict === "TIDAK_REALISTIS" ? (
+                // K20: jangan menyuruh menyisihkan nominal di luar kemampuan.
+                <p className="text-foreground mt-1 leading-relaxed">
+                  Target <strong>{title.trim() || "Anda"}</strong> belum
+                  terjangkau dalam {parsedDaysNum} hari, bahkan dengan
+                  pemangkasan maksimal. Pilih Opsi A untuk memperpanjang durasi
+                  atau Opsi B untuk menambah pemasukan pada bagian Opsi Solusi
+                  Konkret.
+                </p>
+              ) : (
+                <p className="text-foreground mt-1 leading-relaxed">
+                  Sisihkan{" "}
+                  <strong>
+                    {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
+                  </strong>{" "}
+                  setiap hari selama {parsedDaysNum} hari agar target{" "}
+                  <strong>{title.trim() || "Anda"}</strong> tercapai tepat
+                  waktu.
+                </p>
+              )}
             </div>
           </section>
 
@@ -752,9 +766,7 @@ export function ReverseSimulatorClient({
                       {formatRupiah(liveResult.extraIncomePerDay)}/hari
                     </strong>{" "}
                     (total{" "}
-                    <strong>
-                      {formatRupiah(liveResult.extraIncomeTotal)}
-                    </strong>
+                    <strong>{formatRupiah(liveResult.extraIncomeTotal)}</strong>
                     ).
                   </p>
                 </div>

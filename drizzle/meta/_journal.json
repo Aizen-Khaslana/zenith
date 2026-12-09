@@ -36,6 +36,13 @@
       "when": 1796633712584,
       "tag": "0004_free_millenium_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796800367825,
+      "tag": "0005_parched_caretaker",
+      "breakpoints": true
     }
   ]
 }

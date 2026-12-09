@@ -1,4 +1,5 @@
 import type { HealthStatus } from "@/lib/domain/enums";
+import { healthStatusBadgeLabel } from "@/lib/format/labels";
 import { formatPercent } from "@/lib/format/number";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,11 @@ export function HealthStatusCard({
     <StatCard
       variant="soft"
       label="Kesehatan arus kas"
-      value={<span className={STATUS_TEXT[status]}>{status}</span>}
+      value={
+        <span className={STATUS_TEXT[status]}>
+          {healthStatusBadgeLabel(status)}
+        </span>
+      }
       hint={
         ncfPercent === null ? (
           <>

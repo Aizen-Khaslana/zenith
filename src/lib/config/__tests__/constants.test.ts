@@ -26,6 +26,8 @@ const LAMPIRAN_C = {
   MAX_TARGET_TITLE_LENGTH: 60,
   AI_TIMEOUT_MS: 10_000,
   AI_MAX_RETRY: 2,
+  AI_MAX_CALLS_PER_REQUEST: 3,
+  AI_MAX_VALIDATION_RETRY: 1,
   AI_TOTAL_BUDGET_MS: 25_000,
   AI_MAX_LABELS: 5,
   AI_LABEL_MAX_CHARS: 40,
@@ -38,6 +40,39 @@ const LAMPIRAN_C = {
 const EXCEPTIONS = {
   // K-75: panjang maksimal file_name pada PRD 6.1.
   MAX_FILE_NAME_LENGTH: 100,
+  // docs/KEPUTUSAN.md K11 sampai K15, K22, dan K24 (Sesi A, mengalahkan PRD).
+  AI_MODEL_NAME: "gemini-3.5-flash-lite",
+  AI_TEMPERATURE: 0.3,
+  AI_MAX_OUTPUT_TOKENS: 1_024,
+  AI_THINKING_LEVEL: "minimal",
+  AI_RETRY_BACKOFF_MS: 1_000,
+  AI_COOLDOWN_MS: { DASHBOARD: 300_000, ANALISIS: 60_000, RUNWAY: 60_000 },
+  PROMPT_VERSION: "2.2.0",
+  AI_SAVING_CUT_PERCENTS: [25, 50],
+  AI_TREND_STABLE_PERCENT: 5,
+  AI_OUTPUT_LIMITS: {
+    DASHBOARD: { judul: 80, poinMin: 2, poinMax: 3, poinTeks: 110, saran: 120 },
+    ANALISIS: {
+      ringkasan: 160,
+      temuan: 3,
+      temuanJudul: 50,
+      temuanDetail: 140,
+      rekomendasiMin: 2,
+      rekomendasiMax: 3,
+      aksi: 110,
+      aksiKata: 12,
+    },
+    RUNWAY: {
+      ringkasan: 160,
+      penjelasanRisiko: 140,
+      langkahMin: 2,
+      langkahMax: 3,
+      aksi: 110,
+      aksiKata: 12,
+    },
+  },
+  RISK_HIGH_RUNWAY_DAYS: 7,
+  AI_PLACEHOLDER_RENDER_CHARS: 12,
 } as const;
 
 describe("konstanta pengecualian (PRD 10.3)", () => {

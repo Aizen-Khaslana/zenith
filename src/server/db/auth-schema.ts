@@ -1,5 +1,5 @@
 // Tabel autentikasi Better Auth (PRD Lampiran A.2). Google OAuth satu-satunya
-// penyedia. Satu-satunya kolom tambahan adalah users.ai_consent_at.
+// penyedia. Kolom tambahan: users.ai_consent_at dan users.ai_consent (K10).
 import {
   index,
   integer,
@@ -18,7 +18,7 @@ const updatedAtCol = () =>
     .$defaultFn(() => new Date())
     .$onUpdate(() => new Date());
 
-export const users = sqliteTable("users", {
+const userColumns = () => ({
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
@@ -30,6 +30,17 @@ export const users = sqliteTable("users", {
   createdAt: createdAtCol(),
   updatedAt: updatedAtCol(),
 });
+
+export const users = sqliteTable("users", {
+  ...userColumns(),
+  // Keputusan persetujuan AI (KEPUTUSAN K10). null berarti belum diputuskan.
+  aiConsent: text("ai_consent", { enum: ["GRANTED", "DECLINED"] }),
+});
+
+// Tabel yang sama tanpa ai_consent, khusus adapter Better Auth. Adapter memakai
+// select() penuh, sehingga kolom yang belum dimigrasikan akan memutus login.
+// Tidak diekspor sebagai tabel agar drizzle-kit hanya melihat `users`.
+const betterAuthUsers = sqliteTable("users", userColumns());
 
 export const sessions = sqliteTable(
   "sessions",
@@ -92,3 +103,11 @@ export const verifications = sqliteTable(
   },
   (t) => [index("verifications_identifier_idx").on(t.identifier)],
 );
+
+/** Skema untuk drizzleAdapter Better Auth (lihat betterAuthUsers). */
+export const betterAuthSchema = {
+  users: betterAuthUsers,
+  sessions,
+  accounts,
+  verifications,
+};

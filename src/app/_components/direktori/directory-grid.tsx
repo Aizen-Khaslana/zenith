@@ -18,7 +18,7 @@ import { CardThemeIcon } from "@/components/card-theme-icon";
 import { Rupiah } from "@/components/data-display/rupiah";
 import { SaldoSekaratBadge } from "@/components/data-display/saldo-sekarat-badge";
 import { StatusBadge } from "@/components/data-display/status-badge";
-import { NativeSelect } from "@/components/native-select";
+import { SelectMenu } from "@/components/select-menu";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,6 +44,7 @@ import {
   type HealthStatus,
 } from "@/lib/domain/enums";
 import { formatDateRange, formatShortDate } from "@/lib/format/date";
+import { healthStatusBadgeLabel } from "@/lib/format/labels";
 import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 
@@ -155,31 +156,36 @@ export function DirectoryGrid({
               className="bg-card pl-9 text-xs"
             />
           </div>
-          <NativeSelect
+          <SelectMenu<"ALL" | HealthStatus>
+            variant="inline"
+            aria-label="Filter status"
+            menuLabel="Status kesehatan"
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as "ALL" | HealthStatus)
-            }
-            className="bg-card h-9 w-36 text-xs font-medium"
-          >
-            <option value="ALL">Semua status</option>
-            {HEALTH_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {st}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={setStatusFilter}
+            options={[
+              { value: "ALL", label: "Semua status" },
+              ...HEALTH_STATUSES.map((st) => ({
+                value: st,
+                label: healthStatusBadgeLabel(st),
+              })),
+            ]}
+            className="bg-card border-border border"
+          />
         </div>
 
-        <NativeSelect
+        <SelectMenu<SortMode>
+          variant="inline"
+          aria-label="Urutkan dataset"
+          menuLabel="Urutkan"
           value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortMode)}
-          className="bg-card h-9 w-40 text-xs font-medium"
-        >
-          <option value="updated">Terakhir diubah</option>
-          <option value="name">Nama (A sampai Z)</option>
-          <option value="balance">Saldo terbesar</option>
-        </NativeSelect>
+          onValueChange={setSortBy}
+          options={[
+            { value: "updated", label: "Terakhir diubah" },
+            { value: "name", label: "Nama (A sampai Z)" },
+            { value: "balance", label: "Saldo terbesar" },
+          ]}
+          className="bg-card border-border border"
+        />
       </div>
 
       {/* Subheader */}
@@ -223,189 +229,189 @@ export function DirectoryGrid({
                 key={item.id}
                 className="bg-card border-border zenith-card-interactive group relative flex flex-col overflow-hidden rounded-xl border"
               >
-              {/* Seluruh kartu bisa diklik */}
-              <Link
-                href={cardHref}
-                className="flex flex-1 flex-col focus:outline-none"
-              >
-                {/* Banner Pastel Atas dengan Ilustrasi Geometris */}
-                <div
-                  className={cn(
-                    "relative flex flex-col gap-2 overflow-hidden px-5 pt-4 pb-5",
-                    preset.bgClass,
-                  )}
+                {/* Seluruh kartu bisa diklik */}
+                <Link
+                  href={cardHref}
+                  className="flex flex-1 flex-col focus:outline-none"
                 >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 120 120"
+                  {/* Banner Pastel Atas dengan Ilustrasi Geometris */}
+                  <div
                     className={cn(
-                      "pointer-events-none absolute -right-4 -bottom-4 size-28 opacity-15",
-                      preset.accentClass,
-                    )}
-                    fill="currentColor"
-                  >
-                    <circle cx="70" cy="70" r="45" />
-                    <circle cx="30" cy="95" r="22" />
-                  </svg>
-                  <span
-                    className={cn(
-                      "relative text-[10px] font-bold uppercase tracking-wider",
-                      preset.accentClass,
+                      "relative flex flex-col gap-2 overflow-hidden px-5 pt-4 pb-5",
+                      preset.bgClass,
                     )}
                   >
-                    Tema Kartu
-                  </span>
-                  <div className="relative mt-1 flex items-center gap-3">
-                    <div
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 120 120"
                       className={cn(
-                        "flex size-11 items-center justify-center rounded-xl shadow-2xs transition-transform duration-200 group-hover:scale-110",
-                        preset.iconBgClass,
+                        "pointer-events-none absolute -right-4 -bottom-4 size-28 opacity-15",
+                        preset.accentClass,
+                      )}
+                      fill="currentColor"
+                    >
+                      <circle cx="70" cy="70" r="45" />
+                      <circle cx="30" cy="95" r="22" />
+                    </svg>
+                    <span
+                      className={cn(
+                        "relative text-[10px] font-bold tracking-wider uppercase",
+                        preset.accentClass,
                       )}
                     >
-                      <CardThemeIcon theme={themeKey} className="size-5" />
-                    </div>
-                    <div>
-                      <span
+                      Tema Kartu
+                    </span>
+                    <div className="relative mt-1 flex items-center gap-3">
+                      <div
                         className={cn(
-                          "block text-xs font-semibold",
-                          preset.accentClass,
+                          "flex size-11 items-center justify-center rounded-xl shadow-2xs transition-transform duration-200 group-hover:scale-110",
+                          preset.iconBgClass,
                         )}
                       >
-                        {preset.label.split("/")[0]?.trim()}
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">
-                        {preset.subtitle}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Badan Kartu Putih */}
-                <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                  <div className="space-y-2">
-                    <div>
-                      <h3 className="text-foreground text-base font-semibold break-words">
-                        {item.name}
-                      </h3>
-                      {item.batch ? (
-                        <p className="text-muted-foreground text-xs">
-                          {formatDateRange(
-                            item.batch.periodStart,
-                            item.batch.periodEnd,
-                          )}{" "}
-                          · {item.batch.rowCount} transaksi
-                        </p>
-                      ) : (
-                        <p className="text-muted-foreground text-xs">
-                          Belum ada data · Klik untuk isi di Sheets
-                        </p>
-                      )}
-                    </div>
-                    {item.analytics ? (
-                      <div className="flex flex-col items-end gap-1.5">
-                        <StatusBadge status={item.analytics.healthStatus} />
-                        {item.analytics.isSaldoSekarat ? (
-                          <SaldoSekaratBadge
-                            reason={item.analytics.sekaratReason}
-                          />
-                        ) : null}
+                        <CardThemeIcon theme={themeKey} className="size-5" />
                       </div>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1">
-                    {item.analytics ? (
-                      <>
-                        <span className="text-muted-foreground text-[11px]">
-                          Saldo saat ini
+                      <div>
+                        <span
+                          className={cn(
+                            "block text-xs font-semibold",
+                            preset.accentClass,
+                          )}
+                        >
+                          {preset.label.split("/")[0]?.trim()}
                         </span>
-                        <p className="text-xl font-bold tracking-tight">
-                          <Rupiah value={item.analytics.currentBalance} />
-                        </p>
-                      </>
-                    ) : null}
-                    <p className="text-muted-foreground text-[11px]">
-                      Diperbarui{" "}
-                      {formatShortDate(item.updatedAtIso.slice(0, 10))}
-                    </p>
+                        <span className="text-muted-foreground text-[11px]">
+                          {preset.subtitle}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </Link>
 
-              {/* Ikon titik tiga (⋮) di pojok kanan atas */}
-              <div className="absolute top-3.5 right-3.5">
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Menu ${item.name}`}
-                        className="size-8 rounded-md bg-white/80 hover:bg-white"
-                      />
-                    }
-                  >
-                    <MoreVerticalIcon className="size-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    {item.batch ? (
-                      <DropdownMenuItem
-                        render={
-                          <Link
-                            href={`/dashboard?dir=${encodeURIComponent(item.id)}`}
-                          />
-                        }
-                      >
-                        <LayoutGridIcon />
-                        Buka di Dashboard
-                      </DropdownMenuItem>
-                    ) : null}
-                    <DropdownMenuItem
+                  {/* Badan Kartu Putih */}
+                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                    <div className="space-y-2">
+                      <div>
+                        <h3 className="text-foreground text-base font-semibold break-words">
+                          {item.name}
+                        </h3>
+                        {item.batch ? (
+                          <p className="text-muted-foreground text-xs">
+                            {formatDateRange(
+                              item.batch.periodStart,
+                              item.batch.periodEnd,
+                            )}{" "}
+                            · {item.batch.rowCount} transaksi
+                          </p>
+                        ) : (
+                          <p className="text-muted-foreground text-xs">
+                            Belum ada data · Klik untuk isi di Sheets
+                          </p>
+                        )}
+                      </div>
+                      {item.analytics ? (
+                        <div className="flex flex-col items-end gap-1.5">
+                          <StatusBadge status={item.analytics.healthStatus} />
+                          {item.analytics.isSaldoSekarat ? (
+                            <SaldoSekaratBadge
+                              reason={item.analytics.sekaratReason}
+                            />
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1">
+                      {item.analytics ? (
+                        <>
+                          <span className="text-muted-foreground text-[11px]">
+                            Saldo saat ini
+                          </span>
+                          <p className="text-xl font-bold tracking-tight">
+                            <Rupiah value={item.analytics.currentBalance} />
+                          </p>
+                        </>
+                      ) : null}
+                      <p className="text-muted-foreground text-[11px]">
+                        Diperbarui{" "}
+                        {formatShortDate(item.updatedAtIso.slice(0, 10))}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+
+                {/* Ikon titik tiga (⋮) di pojok kanan atas */}
+                <div className="absolute top-3.5 right-3.5">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
                       render={
-                        <Link
-                          href={`/direktori-data/${encodeURIComponent(item.id)}/sheets`}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Menu ${item.name}`}
+                          className="size-8 rounded-md bg-white/80 hover:bg-white"
                         />
                       }
                     >
-                      <SheetIcon />
-                      Buka di Sheets
-                    </DropdownMenuItem>
-                    {item.batch ? (
+                      <MoreVerticalIcon className="size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      {item.batch ? (
+                        <DropdownMenuItem
+                          render={
+                            <Link
+                              href={`/dashboard?dir=${encodeURIComponent(item.id)}`}
+                            />
+                          }
+                        >
+                          <LayoutGridIcon />
+                          Buka di Dashboard
+                        </DropdownMenuItem>
+                      ) : null}
                       <DropdownMenuItem
-                        onClick={() =>
-                          setThemeTarget({ id: item.id, theme: themeKey })
+                        render={
+                          <Link
+                            href={`/direktori-data/${encodeURIComponent(item.id)}/sheets`}
+                          />
                         }
                       >
-                        <PaletteIcon />
-                        Ganti Tema Kartu
+                        <SheetIcon />
+                        Buka di Sheets
                       </DropdownMenuItem>
-                    ) : null}
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setRenameTarget({ id: item.id, name: item.name });
-                        setRenameValue(item.name);
-                      }}
-                    >
-                      <PencilIcon />
-                      Ubah Nama
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() =>
-                        setDeleteTarget({ id: item.id, name: item.name })
-                      }
-                    >
-                      <Trash2Icon />
-                      Hapus Dataset
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                      {item.batch ? (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            setThemeTarget({ id: item.id, theme: themeKey })
+                          }
+                        >
+                          <PaletteIcon />
+                          Ganti Tema Kartu
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setRenameTarget({ id: item.id, name: item.name });
+                          setRenameValue(item.name);
+                        }}
+                      >
+                        <PencilIcon />
+                        Ubah Nama
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() =>
+                          setDeleteTarget({ id: item.id, name: item.name })
+                        }
+                      >
+                        <Trash2Icon />
+                        Hapus Dataset
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
         </div>
       )}
 
@@ -480,7 +486,10 @@ export function DirectoryGrid({
                   disabled={themeMutation.isPending}
                   onClick={() => {
                     if (themeTarget) {
-                      themeMutation.mutate({ id: themeTarget.id, cardTheme: t });
+                      themeMutation.mutate({
+                        id: themeTarget.id,
+                        cardTheme: t,
+                      });
                     }
                   }}
                   className={cn(

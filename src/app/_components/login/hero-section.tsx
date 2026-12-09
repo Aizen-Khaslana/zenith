@@ -52,7 +52,7 @@ export function HeroSection() {
             </span>
             <span className="bg-status-sehat-soft text-status-sehat inline-flex h-7 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold">
               <span className="bg-status-sehat size-2 rounded-full" />
-              HEALTHY
+              SEHAT
             </span>
           </div>
           <p className="text-panel-muted-foreground mt-3 text-xs">

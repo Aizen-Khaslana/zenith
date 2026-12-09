@@ -1,4 +1,5 @@
 import type { HealthStatus } from "@/lib/domain/enums";
+import { healthStatusBadgeLabel } from "@/lib/format/labels";
 import { cn } from "@/lib/utils";
 
 export type { HealthStatus };
@@ -39,7 +40,7 @@ export function StatusBadge({
         aria-hidden="true"
         className={cn("size-2 rounded-full", style.dot)}
       />
-      {status}
+      {healthStatusBadgeLabel(status)}
     </span>
   );
 }
