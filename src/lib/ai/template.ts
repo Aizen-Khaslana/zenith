@@ -5,7 +5,6 @@
 
 import { AI_OUTPUT_LIMITS } from "@/lib/config/constants";
 import type { ExpenseTier } from "@/lib/domain/enums";
-import { heaviestTier } from "@/lib/engine/safe-limit";
 import { EXPENSE_TIER_LABELS } from "@/lib/format/labels";
 
 import type {
@@ -24,11 +23,9 @@ import type {
 
 type Point = DashboardOutput["poin"][number];
 
-const RUNWAY_PREDICTED = ["DIPREDIKSI", "ESTIMASI_RATA_RATA"] as const;
-
-function isPredicted(status: string): boolean {
-  return (RUNWAY_PREDICTED as readonly string[]).includes(status);
-}
+// Prinsip B1 (K27): judul dan ringkasan berupa kesimpulan tanpa placeholder
+// kartu, poin dan temuan memuat hal yang tidak ada di kartu, setiap saran
+// diawali kata kerja, menyebut kategori atau objek, dan memuat nominal.
 
 const SEKARAT_POINTS = {
   SALDO_HABIS: "Saldo menipis: kas sudah habis atau minus.",
@@ -37,77 +34,55 @@ const SEKARAT_POINTS = {
   RUNWAY_PENDEK: "Saldo menipis: daya tahan kas tinggal beberapa hari.",
 } as const;
 
+const DASHBOARD_TITLES = {
+  SEHAT: "Pemasukan masih menutup pengeluaran dengan sisa yang cukup.",
+  RAWAN: "Pemasukan hanya sedikit di atas pengeluaran.",
+  KRITIS: "Pengeluaran sudah melampaui pemasukan.",
+} as const;
+
+function overLimit(p: { kelebihan_per_hari: number; batas_aman_harian: number | null }): boolean {
+  return p.batas_aman_harian !== null && p.kelebihan_per_hari > 0;
+}
+
 export function dashboardTemplate(p: DashboardPayload): DashboardOutput {
-  const ncf = p.ncf_persen !== null;
-  const judul =
-    p.status_kesehatan === "SEHAT"
-      ? ncf
-        ? "Arus kas sehat, rasio bersih {ncf_persen}."
-        : "Arus kas sehat."
-      : p.status_kesehatan === "RAWAN"
-        ? ncf
-          ? "Arus kas tipis, rasio bersih {ncf_persen}."
-          : "Arus kas tipis."
-        : "Pengeluaran melebihi pemasukan.";
+  const judul = DASHBOARD_TITLES[p.status_kesehatan];
 
-  const runwayPoint: Point = (() => {
-    switch (p.status_runway) {
-      case "SUDAH_HABIS":
-        return { ikon: "PERINGATAN", teks: "Saldo sudah habis." };
-      case "DATA_TIDAK_CUKUP":
-        return {
-          ikon: "RUNWAY",
-          teks: "Data belum cukup untuk memprediksi umur saldo.",
-        };
-      case "TIDAK_HABIS":
-        return {
-          ikon: "RUNWAY",
-          teks: "Saldo tidak diprediksi habis dalam setahun.",
-        };
-      default:
-        return {
-          ikon: "RUNWAY",
-          teks:
-            p.runway_hari !== null && p.tanggal_habis
-              ? "Saldo {saldo_sekarang} cukup sekitar {runway_hari} hari, perkiraan habis {tanggal_habis}."
-              : "Saldo {saldo_sekarang} diperkirakan habis {tanggal_habis}.",
-        };
-    }
-  })();
-
-  const points: Point[] = [runwayPoint];
+  const points: Point[] = [];
   const reason = p.alasan_saldo_menipis;
-  if (
-    p.saldo_menipis &&
-    reason &&
-    !(reason === "SALDO_HABIS" && p.status_runway === "SUDAH_HABIS")
-  ) {
+  if (p.saldo_menipis && reason) {
     points.push({ ikon: "PERINGATAN", teks: SEKARAT_POINTS[reason] });
   }
-  if (p.tier_terbesar && p.persen_tier_terbesar !== null) {
+  if (p.pos_terbesar) {
     points.push({
       ikon: "UANG",
-      teks: "Pengeluaran terbesar ada di kategori {tier_terbesar} ({persen_tier_terbesar}).",
+      teks: "Pos terbesar {pos_1} menyerap {pos_1_nominal}, sekitar {pos_1_persen} dari pengeluaran.",
+    });
+  }
+  if (overLimit(p)) {
+    points.push({
+      ikon: "PERINGATAN",
+      teks: "Rata-rata pengeluaran harian melewati batas aman sebesar {kelebihan_per_hari}.",
+    });
+  } else if (p.arah_tren) {
+    points.push({
+      ikon: "TREN",
+      teks: "Pengeluaran harian cenderung {arah_tren} selama periode ini.",
     });
   }
   if (points.length < AI_OUTPUT_LIMITS.DASHBOARD.poinMin) {
     points.push({
       ikon: "UANG",
-      teks: "Total pemasukan {total_pemasukan} dan pengeluaran {total_pengeluaran}.",
+      teks: "Belum ada pengeluaran tercatat pada periode ini.",
     });
   }
 
-  const hasLimit = p.batas_aman_harian !== null;
-  const saran =
-    p.status_kesehatan === "SEHAT"
-      ? "Pertahankan pola ini dan sisihkan sebagian pemasukan."
-      : p.status_kesehatan === "RAWAN"
-        ? hasLimit
-          ? "Batasi pengeluaran harian di {batas_aman_harian} agar saldo cukup sampai akhir bulan."
-          : "Tunda pengeluaran yang tidak mendesak sampai ada pemasukan baru."
-        : hasLimit
-          ? "Tekan pengeluaran Tersier lebih dulu. Batas aman harian {batas_aman_harian}."
-          : "Tekan pengeluaran Tersier lebih dulu sampai ada pemasukan baru.";
+  const saran = overLimit(p)
+    ? "Kurangi pengeluaran harian sebesar {kelebihan_per_hari} agar tidak melewati {batas_aman_harian}."
+    : p.batas_aman_harian !== null
+      ? "Tahan pengeluaran harian di bawah {batas_aman_harian} sampai akhir bulan."
+      : p.pos_terbesar
+        ? "Tinjau pos {pos_1} senilai {pos_1_nominal} sebelum belanja berikutnya."
+        : "Catat setiap pengeluaran agar saldo {saldo_sekarang} tetap terpantau.";
 
   return {
     judul,
@@ -126,137 +101,148 @@ const TIERS: readonly ExpenseTier[] = ["PRIMER", "SEKUNDER", "TERSIER"];
 
 export function analisisTemplate(p: AnalisisPayload): AnalisisOutput {
   const tiers = p.pengeluaran_per_tier;
-  const totalExpense = TIERS.reduce((s, t) => s + tiers[t].nominal, 0);
+  const ranked = TIERS.filter((t) => tiers[t].nominal > 0).sort(
+    (a, b) => tiers[b].nominal - tiers[a].nominal,
+  );
+  const [top, second] = ranked;
 
-  let ringkasan: string;
-  if (totalExpense === 0) {
-    ringkasan = "Belum ada pengeluaran tercatat pada periode ini.";
-  } else {
-    const top = heaviestTier({
-      PRIMER: tiers.PRIMER.nominal,
-      SEKUNDER: tiers.SEKUNDER.nominal,
-      TERSIER: tiers.TERSIER.nominal,
-    });
-    ringkasan = `Selama {periode_hari} hari, pengeluaran terbesar ada di kategori ${EXPENSE_TIER_LABELS[top]} dengan porsi {persen_${TIER_KEY[top]}}. Status arus kas {status_kesehatan}.`;
+  if (!top) {
+    return {
+      ringkasan: "Belum ada pengeluaran tercatat pada periode ini.",
+      temuan: [
+        {
+          judul: "Belum ada pengeluaran",
+          detail:
+            "Tambahkan data transaksi pengeluaran agar perbandingan kategori bisa dibuat.",
+        },
+      ],
+      rekomendasi: [
+        {
+          aksi: "Catat setiap pengeluaran Primer, Sekunder, dan Tersier sejak transaksi pertama.",
+        },
+      ],
+    };
   }
 
-  const temuan = TIERS.map((tier) => {
-    const label = EXPENSE_TIER_LABELS[tier];
-    const key = TIER_KEY[tier];
-    if (tiers[tier].nominal === 0 || tiers[tier].persen === null) {
-      return {
-        judul: `Kategori ${label}`,
-        detail: `Belum ada pengeluaran ${label} pada periode ini.`,
-      };
-    }
-    const pos = p.pos_teratas.find((item) => item.tier === tier);
-    const posNote = pos ? ` Pos terbesarnya {pos_${pos.peringkat}}.` : "";
-    return {
-      judul: `Kategori ${label}`,
-      detail: `${label} menyerap {persen_${key}} dari pengeluaran, sebesar {pengeluaran_${key}}.${posNote}`,
-    };
-  });
+  const topLabel = EXPENSE_TIER_LABELS[top];
+  const ringkasan = second
+    ? `Pengeluaran paling banyak mengalir ke ${topLabel}, disusul ${EXPENSE_TIER_LABELS[second]}.`
+    : `Seluruh pengeluaran periode ini masuk ke kategori ${topLabel}.`;
+
+  const temuan: AnalisisOutput["temuan"] = [];
+  if (second) {
+    const secondLabel = EXPENSE_TIER_LABELS[second];
+    temuan.push({
+      judul: `${topLabel} melampaui ${secondLabel}`,
+      detail: `Penghematan paling terasa bila dimulai dari ${topLabel}, karena nilainya lebih besar daripada ${secondLabel}.`,
+    });
+  }
+  if (p.pos_tersering) {
+    temuan.push({
+      judul: "Pos yang paling sering dicatat",
+      detail:
+        "{pos_tersering} dicatat {pos_tersering_transaksi} kali dan masuk kategori {pos_tersering_tier}.",
+    });
+  }
+  if (temuan.length < AI_OUTPUT_LIMITS.ANALISIS.temuanMin) {
+    temuan.push({
+      judul: `Hanya ${topLabel} yang tercatat`,
+      detail:
+        "Belum ada pengeluaran di kategori lain, jadi perbandingan antarkategori belum bisa dibuat.",
+    });
+  }
 
   const rekomendasi: { aksi: string }[] = [];
   const [small, large] = p.skenario_hemat;
   if (tiers.TERSIER.nominal > 0 && small && small.hemat_per_hari > 0) {
     rekomendasi.push({
-      aksi: "Pangkas pengeluaran Tersier {skenario_1_pangkas} untuk menghemat sekitar {skenario_1_hemat_per_hari} per hari.",
+      aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari} per hari.",
     });
-    if (large && large.hemat_per_hari > 0) {
-      rekomendasi.push({
-        aksi: "Bila dipangkas {skenario_2_pangkas}, penghematan naik menjadi {skenario_2_hemat_per_hari} per hari.",
-      });
-    }
-  } else if (totalExpense > 0) {
+  } else if (tiers.SEKUNDER.nominal > 0) {
     rekomendasi.push({
-      aksi: "Pengeluaran Tersier sudah kecil, jadi tinjau pos Sekunder yang masih bisa ditunda.",
+      aksi: "Tunda belanja Sekunder yang bisa menunggu, totalnya {pengeluaran_sekunder}.",
+    });
+  } else {
+    rekomendasi.push({
+      aksi: `Jaga pengeluaran ${topLabel} tetap di sekitar {pengeluaran_${TIER_KEY[top]}}.`,
     });
   }
   if (p.pos_teratas.length > 0) {
     rekomendasi.push({
-      aksi: "Tinjau ulang pos {pos_1} yang menyerap {pos_1_persen} dari pengeluaran.",
+      aksi: "Tinjau pos {pos_1} di kategori {pos_1_tier} senilai {pos_1_nominal}.",
     });
-  }
-  if (rekomendasi.length < AI_OUTPUT_LIMITS.ANALISIS.rekomendasiMin) {
+  } else if (large && large.hemat_per_hari > 0) {
     rekomendasi.push({
-      aksi: "Catat setiap pengeluaran harian agar pola belanja mudah dievaluasi.",
-    });
-  }
-  if (rekomendasi.length < AI_OUTPUT_LIMITS.ANALISIS.rekomendasiMin) {
-    rekomendasi.push({
-      aksi: "Bandingkan pengeluaran tiap kategori setiap pekan untuk melihat perubahan.",
+      aksi: "Pangkas Tersier {skenario_2_pangkas} agar hemat {skenario_2_hemat_per_hari} per hari.",
     });
   }
 
   return {
     ringkasan,
-    temuan,
+    temuan: temuan.slice(0, AI_OUTPUT_LIMITS.ANALISIS.temuanMax),
     rekomendasi: rekomendasi.slice(0, AI_OUTPUT_LIMITS.ANALISIS.rekomendasiMax),
   };
 }
 
 export function runwayTemplate(p: RunwayPayload): RunwayOutput {
+  const exhausted = p.status_runway === "SUDAH_HABIS" || p.saldo_sekarang <= 0;
   let ringkasan: string;
-  if (p.status_runway === "SUDAH_HABIS") {
+  if (exhausted) {
     ringkasan =
-      "Saldo sudah habis. Pengeluaran rata-rata {burn_rate} per hari perlu ditutup pemasukan baru.";
+      "Saldo sudah habis, jadi setiap pengeluaran baru perlu ditutup pemasukan.";
   } else if (p.status_runway === "DATA_TIDAK_CUKUP") {
     ringkasan =
-      "Data belum cukup untuk memprediksi umur saldo. Saldo saat ini {saldo_sekarang}.";
+      "Umur saldo belum bisa diperkirakan karena data pengeluaran masih sedikit.";
   } else if (p.status_runway === "TIDAK_HABIS") {
     ringkasan =
-      "Saldo {saldo_sekarang} tidak diprediksi habis dalam setahun dengan pengeluaran rata-rata {burn_rate} per hari.";
-  } else if (isPredicted(p.status_runway) && p.tanggal_habis) {
+      "Saldo {saldo_sekarang} tidak diperkirakan habis dalam setahun dengan pola sekarang.";
+  } else if (p.tingkat_risiko === "TINGGI") {
     ringkasan =
-      p.status_runway === "ESTIMASI_RATA_RATA" && p.runway_hari !== null
-        ? "Dengan pengeluaran rata-rata {burn_rate} per hari, saldo {saldo_sekarang} cukup sekitar {runway_hari} hari, sampai {tanggal_habis}."
-        : "Dengan pengeluaran rata-rata {burn_rate} per hari, saldo {saldo_sekarang} diperkirakan habis {tanggal_habis} menurut tren.";
+      "Saldo {saldo_sekarang} hanya bertahan kurang dari seminggu dengan pola sekarang.";
+  } else if (p.tingkat_risiko === "SEDANG") {
+    ringkasan =
+      "Saldo {saldo_sekarang} habis sebelum bulan ini berakhir bila pola belanja tetap.";
   } else {
     ringkasan =
-      "Saldo saat ini {saldo_sekarang} dengan pengeluaran rata-rata {burn_rate} per hari.";
+      "Saldo {saldo_sekarang} cukup untuk {sisa_hari} hari yang tersisa di bulan ini.";
   }
 
-  const exhausted = p.status_runway === "SUDAH_HABIS" || p.saldo_sekarang <= 0;
-  const penjelasan_risiko =
-    p.tingkat_risiko === "TINGGI"
-      ? exhausted
-        ? "Risiko saldo habis: {tingkat_risiko}. Saldo sudah tidak tersisa."
-        : "Risiko saldo habis: {tingkat_risiko}. Saldo hanya cukup kurang dari seminggu."
-      : p.tingkat_risiko === "SEDANG"
-        ? p.runway_hari !== null
-          ? "Risiko saldo habis: {tingkat_risiko}. Saldo cukup {runway_hari} hari, lebih pendek dari {sisa_hari} hari yang tersisa."
-          : "Risiko saldo habis: {tingkat_risiko}. Saldo diperkirakan habis sebelum akhir bulan."
-        : "Risiko saldo habis: {tingkat_risiko}. Saldo diperkirakan cukup untuk {sisa_hari} hari ke depan.";
+  const over = overLimit(p);
+  let penjelasan_risiko: string;
+  if (exhausted) {
+    penjelasan_risiko =
+      "Pengeluaran sudah menghabiskan seluruh saldo dan belum ada pemasukan baru yang menutupnya.";
+  } else if (p.tingkat_risiko === "RENDAH") {
+    penjelasan_risiko = over
+      ? "Saldo masih cukup, tetapi pengeluaran harian sudah melewati batas aman sebesar {kelebihan_per_hari}."
+      : "Pengeluaran harian masih sebanding dengan saldo, jadi saldo bertahan sampai akhir bulan.";
+  } else {
+    penjelasan_risiko = over
+      ? "Pengeluaran harian melewati batas aman sebesar {kelebihan_per_hari}, jadi saldo terkuras sebelum akhir bulan."
+      : "Umur saldo lebih pendek dari {sisa_hari} hari yang tersisa di bulan ini.";
+  }
 
   const langkah: { aksi: string }[] = [];
   if (p.batas_aman_harian === null) {
     langkah.push({
-      aksi: "Tahan pengeluaran yang tidak mendesak sampai ada pemasukan baru.",
+      aksi: "Tunda belanja Tersier sampai pemasukan baru menutup {burn_rate} per hari.",
     });
-  } else if (p.kelebihan_per_hari > 0) {
     langkah.push({
-      aksi: "Kurangi pengeluaran sekitar {kelebihan_per_hari} per hari agar tetap di bawah batas aman {batas_aman_harian}.",
+      aksi: "Catat setiap pengeluaran agar rata-rata {burn_rate} per hari terpantau.",
     });
   } else {
     langkah.push({
-      aksi: "Jaga pengeluaran harian tetap di bawah batas aman {batas_aman_harian}.",
+      aksi: over
+        ? "Kurangi pengeluaran harian sebesar {kelebihan_per_hari} agar tidak melewati {batas_aman_harian}."
+        : "Tahan pengeluaran harian di bawah {batas_aman_harian} sampai akhir bulan.",
+    });
+    langkah.push({
+      aksi:
+        p.tingkat_risiko === "RENDAH"
+          ? "Sisihkan sebagian saldo {saldo_sekarang} sebagai cadangan akhir bulan."
+          : "Tunda belanja Tersier agar rata-rata harian turun dari {burn_rate}.",
     });
   }
-  langkah.push({
-    aksi:
-      p.tingkat_risiko === "TINGGI"
-        ? "Tunda semua belanja Tersier sampai saldo kembali aman."
-        : p.tingkat_risiko === "SEDANG"
-          ? "Tunda belanja Tersier yang bisa menunggu sampai akhir bulan."
-          : "Sisihkan sebagian sisa saldo sebagai cadangan akhir bulan.",
-  });
-  langkah.push({
-    aksi:
-      p.arah_tren === "NAIK"
-        ? "Pengeluaran harian cenderung {arah_tren}, jadi periksa pos yang bertambah setiap pekan."
-        : "Catat pengeluaran setiap hari agar prediksi umur saldo tetap akurat.",
-  });
 
   return {
     ringkasan,

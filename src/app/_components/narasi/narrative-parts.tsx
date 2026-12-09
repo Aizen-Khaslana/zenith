@@ -30,19 +30,20 @@ export function NarrativeSourceBadge({
   );
 }
 
+/** Pesan keadaan fallback, sama di ketiga scope dan tanpa nama layanan (KD-12). */
+export const NARRATIVE_FALLBACK_TEXT =
+  "Ringkasan AI belum tersedia, saran otomatis ditampilkan.";
+
 /** Teks status di bawah narasi untuk keadaan selain berhasil. */
 export function narrativeStatusText(
   view: Pick<NarrativeView, "status" | "lastFailed">,
   opts: { failedRequest: boolean },
 ): string | null {
-  if (opts.failedRequest) {
-    return "Ringkasan AI gagal dimuat. Saran otomatis ditampilkan.";
-  }
+  if (opts.failedRequest) return NARRATIVE_FALLBACK_TEXT;
   switch (view.status) {
     case "COOLDOWN":
-      return "Gemini belum bisa dihubungi. Saran otomatis ditampilkan, coba lagi sebentar lagi.";
     case "UNAVAILABLE":
-      return "Ringkasan AI belum tersedia saat ini. Saran otomatis ditampilkan.";
+      return NARRATIVE_FALLBACK_TEXT;
     case "READY":
       return view.lastFailed
         ? "Percobaan sebelumnya gagal. Anda bisa mencoba lagi."

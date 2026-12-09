@@ -3,9 +3,14 @@
 
 import { z } from "zod";
 
-import { AI_OUTPUT_LIMITS } from "@/lib/config/constants";
+import {
+  AI_CATEGORY_WORDS,
+  AI_FORBIDDEN_PHRASES,
+  AI_OUTPUT_LIMITS,
+} from "@/lib/config/constants";
 
 import type { AiScope } from "./payload";
+import { placeholderUnit } from "./prompt";
 import {
   PLACEHOLDER_PATTERN,
   placeholdersIn,
@@ -39,7 +44,10 @@ export const dashboardOutputSchema = z.object({
 
 export const analisisOutputSchema = z.object({
   ringkasan: text,
-  temuan: z.array(z.object({ judul: text, detail: text })).length(A.temuan),
+  temuan: z
+    .array(z.object({ judul: text, detail: text }))
+    .min(A.temuanMin)
+    .max(A.temuanMax),
   rekomendasi: z
     .array(z.object({ aksi: text }))
     .min(A.rekomendasiMin)
@@ -71,7 +79,13 @@ export const OUTPUT_SCHEMAS = {
   RUNWAY: runwayOutputSchema,
 } as const;
 
-type TextField = { path: string; value: string; max: number };
+/**
+ * Peran field untuk aturan isi (K27): judul dan ringkasan wajib berupa
+ * kesimpulan, saran wajib memuat nominal, isi adalah poin, temuan, dan
+ * penjelasan risiko.
+ */
+type FieldRole = "judul" | "ringkasan" | "isi" | "saran";
+type TextField = { path: string; value: string; max: number; role: FieldRole };
 
 /** Setiap field teks beserta batas panjangnya setelah placeholder diganti. */
 function textFields<S extends AiScope>(
@@ -81,42 +95,61 @@ function textFields<S extends AiScope>(
   if (scope === "DASHBOARD") {
     const o = out as DashboardOutput;
     return [
-      { path: "judul", value: o.judul, max: D.judul },
+      { path: "judul", value: o.judul, max: D.judul, role: "judul" },
       ...o.poin.map((p, i) => ({
         path: `poin.${i}.teks`,
         value: p.teks,
         max: D.poinTeks,
+        role: "isi" as const,
       })),
-      { path: "saran", value: o.saran, max: D.saran },
+      { path: "saran", value: o.saran, max: D.saran, role: "saran" },
     ];
   }
   if (scope === "ANALISIS") {
     const o = out as AnalisisOutput;
     return [
-      { path: "ringkasan", value: o.ringkasan, max: A.ringkasan },
+      {
+        path: "ringkasan",
+        value: o.ringkasan,
+        max: A.ringkasan,
+        role: "ringkasan",
+      },
       ...o.temuan.flatMap((t, i) => [
-        { path: `temuan.${i}.judul`, value: t.judul, max: A.temuanJudul },
-        { path: `temuan.${i}.detail`, value: t.detail, max: A.temuanDetail },
+        {
+          path: `temuan.${i}.judul`,
+          value: t.judul,
+          max: A.temuanJudul,
+          role: "isi" as const,
+        },
+        {
+          path: `temuan.${i}.detail`,
+          value: t.detail,
+          max: A.temuanDetail,
+          role: "isi" as const,
+        },
       ]),
       ...o.rekomendasi.map((r, i) => ({
         path: `rekomendasi.${i}.aksi`,
         value: r.aksi,
         max: A.aksi,
+        role: "saran" as const,
       })),
     ];
   }
   const o = out as RunwayOutput;
   return [
-    { path: "ringkasan", value: o.ringkasan, max: R.ringkasan },
+    { path: "ringkasan", value: o.ringkasan, max: R.ringkasan, role: "ringkasan" },
     {
       path: "penjelasan_risiko",
       value: o.penjelasan_risiko,
       max: R.penjelasanRisiko,
+      role: "isi",
     },
     ...o.langkah.map((l, i) => ({
       path: `langkah.${i}.aksi`,
       value: l.aksi,
       max: R.aksi,
+      role: "saran" as const,
     })),
   ];
 }
@@ -124,6 +157,85 @@ function textFields<S extends AiScope>(
 const DIGIT = /\d/;
 // Tanda hubung panjang dan penanda markdown dilarang pada keluaran (aturan 6).
 const FORBIDDEN_MARKS = /[\u2013\u2014]|\*\*|^#|`/m;
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const SENTENCE_END = /[.!?]+(?=\s|$)/;
+
+/** Kalimat dalam teks mentah (placeholder belum diganti, jadi titik hanya akhir kalimat). */
+export function sentencesOf(value: string): string[] {
+  return value
+    .split(SENTENCE_END)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+function startsWithPhrase(sentence: string, phrase: string): boolean {
+  return new RegExp(`^${escapeRegExp(phrase)}\\b`, "i").test(sentence);
+}
+
+function containsPhrase(value: string, phrase: string): boolean {
+  return new RegExp(`\\b${escapeRegExp(phrase)}\\b`, "i").test(value);
+}
+
+function isTierPlaceholder(name: string): boolean {
+  return name === "tier_terbesar" || name.endsWith("_tier");
+}
+
+/**
+ * Aturan isi deterministik (K27, KD-18 dan KD-19). Pesan hanya memuat nama
+ * kolom, aturan, dan frasa dari daftar terlarang; teks keluaran tidak dikutip.
+ */
+function contentIssues(scope: AiScope, field: TextField): string[] {
+  const issues: string[] = [];
+  const P = AI_FORBIDDEN_PHRASES;
+  const sentences = sentencesOf(field.value);
+  for (const sentence of sentences) {
+    for (const phrase of P.sapaan) {
+      if (startsWithPhrase(sentence, phrase))
+        issues.push(`${field.path}: sapaan "${phrase}"`);
+    }
+    for (const phrase of P.pengisi) {
+      if (startsWithPhrase(sentence, phrase))
+        issues.push(`${field.path}: kalimat pengisi "${phrase}"`);
+    }
+  }
+  for (const phrase of P.samar) {
+    if (containsPhrase(field.value, phrase))
+      issues.push(`${field.path}: frasa samar "${phrase}"`);
+  }
+  for (const phrase of P.istilahTeknis) {
+    if (containsPhrase(field.value, phrase))
+      issues.push(`${field.path}: istilah teknis "${phrase}"`);
+  }
+  if (field.role === "judul" || field.role === "ringkasan") {
+    const lower = field.value.trim().toLowerCase();
+    if (P.judulGenerik.some((g) => lower.startsWith(g)))
+      issues.push(`${field.path}: judul generik`);
+  }
+  if (
+    scope === "ANALISIS" &&
+    field.role === "ringkasan" &&
+    sentences.length > A.ringkasanKalimat
+  ) {
+    issues.push(`${field.path}: lebih dari ${A.ringkasanKalimat} kalimat`);
+  }
+  if (field.role === "saran") {
+    const names = placeholdersIn(field.value);
+    if (!names.some((n) => placeholderUnit(n) === "RUPIAH"))
+      issues.push(`${field.path}: saran tanpa placeholder nominal`);
+    if (scope === "ANALISIS") {
+      const hasCategory =
+        names.some(isTierPlaceholder) ||
+        AI_CATEGORY_WORDS.some((w) => containsPhrase(field.value, w));
+      if (!hasCategory)
+        issues.push(`${field.path}: rekomendasi tanpa nama kategori`);
+    }
+  }
+  return issues;
+}
 
 export type ValidationResult<S extends AiScope> =
   { ok: true; value: OutputByScope[S] } | { ok: false; issues: string[] };
@@ -164,6 +276,7 @@ export function validateOutput<S extends AiScope>(
     if (FORBIDDEN_MARKS.test(field.value)) {
       issues.push(`${field.path}: tanda hubung panjang atau markdown`);
     }
+    issues.push(...contentIssues(scope, field));
     const rendered = renderText(field.value, values);
     if (rendered.length > field.max) {
       issues.push(
@@ -211,8 +324,8 @@ export const GEMINI_RESPONSE_SCHEMAS: Record<
       ringkasan: STRING,
       temuan: {
         type: "ARRAY",
-        minItems: String(A.temuan),
-        maxItems: String(A.temuan),
+        minItems: String(A.temuanMin),
+        maxItems: String(A.temuanMax),
         items: {
           type: "OBJECT",
           properties: { judul: STRING, detail: STRING },

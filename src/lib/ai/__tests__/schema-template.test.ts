@@ -21,12 +21,12 @@ function setup(scope: AiScope, inputs = sampleInputs()) {
 }
 
 const validDashboard = {
-  judul: "Arus kas {status_kesehatan}.",
+  judul: "Belanja harian mulai menggerus saldo.",
   poin: [
-    { ikon: "UANG", teks: "Pengeluaran terbesar di {tier_terbesar}." },
-    { ikon: "RUNWAY", teks: "Saldo {saldo_sekarang} tersisa." },
+    { ikon: "UANG", teks: "Pos {pos_1} paling banyak menyerap uang." },
+    { ikon: "TREN", teks: "Pengeluaran harian cenderung {arah_tren}." },
   ],
-  saran: "Kurangi jajan hari ini.",
+  saran: "Kurangi jajan harian sebesar {kelebihan_per_hari}.",
 };
 
 describe("validateOutput", () => {
@@ -93,7 +93,7 @@ describe("validateOutput", () => {
     expect(
       validateOutput(
         "DASHBOARD",
-        { ...validDashboard, poin: [validDashboard.poin[0]] },
+        { ...validDashboard, poin: [] },
         display,
       ).ok,
     ).toBe(false);
@@ -140,7 +140,13 @@ describe("template lolos validasi yang sama dengan keluaran AI", () => {
       const { payload, display } = setup(scope, inputs);
       const template = buildTemplate(scope, payload);
       const result = validateOutput(scope, template, display);
-      if (!result.ok) throw new Error(result.issues.join("; "));
+      // Tanpa pengeluaran tidak ada nominal yang bermakna untuk rekomendasi,
+      // jadi template sengaja hanya meminta pencatatan (pengecualian K27).
+      const allowed =
+        name === "tanpaPengeluaran" && scope === "ANALISIS"
+          ? ["rekomendasi.0.aksi: saran tanpa placeholder nominal"]
+          : [];
+      if (!result.ok) expect(result.issues).toEqual(allowed);
       const rendered = JSON.stringify(renderContent(template, display));
       expect(rendered).not.toMatch(/\{[a-z0-9_]+\}/);
       expect(rendered).not.toMatch(/[\u2013\u2014]/);
@@ -156,13 +162,17 @@ describe("template lolos validasi yang sama dengan keluaran AI", () => {
       ...payload,
       status_kesehatan: "KRITIS",
     });
-    expect(t.judul).toBe("Pengeluaran melebihi pemasukan.");
+    expect(t.judul).toBe("Pengeluaran sudah melampaui pemasukan.");
     const s = buildTemplate("DASHBOARD", {
       ...payload,
       status_kesehatan: "SEHAT",
       ncf_persen: 25,
     });
-    expect(s.judul).toBe("Arus kas sehat, rasio bersih {ncf_persen}.");
+    expect(s.judul).toBe(
+      "Pemasukan masih menutup pengeluaran dengan sisa yang cukup.",
+    );
+    // Judul tidak memakai placeholder kartu (K27).
+    expect(s.judul).not.toMatch(/\{/);
   });
 });
 

@@ -22,7 +22,7 @@ function AnalisisContent({ content }: { content: AnalisisOutput }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-base/7">{content.ringkasan}</p>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2">
         {content.temuan.map((t, i) => (
           <div
             key={i}

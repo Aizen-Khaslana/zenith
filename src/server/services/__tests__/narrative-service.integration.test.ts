@@ -75,26 +75,28 @@ const payload = {
 
 const GOOD = {
   DASHBOARD: {
-    judul: "Arus kas {status_kesehatan}.",
+    judul: "Belanja harian mulai menggerus saldo.",
     poin: [
-      { ikon: "UANG", teks: "Pengeluaran terbesar di {tier_terbesar}." },
-      { ikon: "RUNWAY", teks: "Saldo Anda {saldo_sekarang}." },
+      { ikon: "UANG", teks: "Pos {pos_1} paling banyak menyerap uang." },
+      { ikon: "TREN", teks: "Pengeluaran harian cenderung {arah_tren}." },
     ],
-    saran: "Bawa bekal dari kos hari ini.",
+    saran: "Tahan belanja harian di bawah {batas_aman_harian}.",
   },
   ANALISIS: {
-    ringkasan: "Pos {pos_1} paling besar.",
+    ringkasan: "Pos {pos_1} membuat belanja Primer paling berat.",
     temuan: [
-      { judul: "Primer", detail: "Porsi {persen_primer}." },
-      { judul: "Sekunder", detail: "Porsi {persen_sekunder}." },
-      { judul: "Tersier", detail: "Porsi {persen_tersier}." },
+      { judul: "Primer di atas Tersier", detail: "Kebutuhan pokok lebih besar." },
     ],
-    rekomendasi: [{ aksi: "Kurangi kopi." }, { aksi: "Masak sendiri." }],
+    rekomendasi: [
+      {
+        aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari} per hari.",
+      },
+    ],
   },
   RUNWAY: {
-    ringkasan: "Saldo {saldo_sekarang}.",
-    penjelasan_risiko: "Risiko {tingkat_risiko}.",
-    langkah: [{ aksi: "Hemat." }, { aksi: "Catat." }],
+    ringkasan: "Saldo {saldo_sekarang} perlu dijaga sampai akhir bulan.",
+    penjelasan_risiko: "Umur saldo lebih pendek dari {sisa_hari} hari tersisa.",
+    langkah: [{ aksi: "Kurangi belanja harian sebesar {kelebihan_per_hari}." }],
   },
 };
 
@@ -198,7 +200,9 @@ describe("terkunci sampai data berubah (K11)", () => {
       deps(m.gemini),
     );
     expect(first).toMatchObject({ source: "GEMINI", status: "DONE" });
-    expect(first.content.ringkasan).toBe("Pos Kos Rahasia paling besar.");
+    expect(first.content.ringkasan).toBe(
+      "Pos Kos Rahasia membuat belanja Primer paling berat.",
+    );
     const second = await generateNarrative(
       t.db,
       user,
@@ -423,6 +427,64 @@ describe("gagal dan jeda (K12)", () => {
       generateNarrative(t.db, user, dir, "DASHBOARD", deps(m.gemini)),
     ]);
     expect(m.calls.length).toBe(1);
+  });
+});
+
+describe("baris lama PROMPT_VERSION 2.x (Sesi B1)", () => {
+  const OLD_ANALISIS = JSON.stringify({
+    ringkasan: "Ringkasan analisis.",
+    temuan: [
+      { judul: "a", detail: "a" },
+      { judul: "b", detail: "b" },
+      { judul: "c", detail: "c" },
+    ],
+    rekomendasi: [{ aksi: "a" }, { aksi: "b" }, { aksi: "c" }],
+  });
+
+  test("baris GEMINI berbentuk lama dengan hash sama tampil sebagai template", async () => {
+    const { user, dir } = await setup();
+    const m = mockGemini(() => ok(GOOD.ANALISIS));
+    await generateNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini));
+    await t.db
+      .update(aiFeedbacks)
+      .set({ narrative: OLD_ANALISIS })
+      .where(eq(aiFeedbacks.scope, "ANALISIS"));
+    const view = await getNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini));
+    expect(view.source).toBe("TEMPLATE");
+    expect(view.content.temuan.length).toBeLessThanOrEqual(2);
+    expect(m.calls.length).toBe(1);
+  });
+
+  test("baris TEMPLATE berbentuk lama saat jeda memakai template baru", async () => {
+    const { user, dir } = await setup();
+    const clock = { at: START };
+    const m = mockGemini(() => fail);
+    await generateNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini, clock));
+    await t.db
+      .update(aiFeedbacks)
+      .set({ narrative: OLD_ANALISIS })
+      .where(eq(aiFeedbacks.scope, "ANALISIS"));
+    const view = await getNarrative(
+      t.db,
+      user,
+      dir,
+      "ANALISIS",
+      deps(m.gemini, clock),
+    );
+    expect(view).toMatchObject({ source: "TEMPLATE", status: "COOLDOWN" });
+    expect(view.content.temuan.length).toBeLessThanOrEqual(2);
+  });
+
+  test("baris lama dengan JSON rusak tidak membuat galat", async () => {
+    const { user, dir } = await setup();
+    const m = mockGemini(() => ok(GOOD.ANALISIS));
+    await generateNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini));
+    await t.db
+      .update(aiFeedbacks)
+      .set({ narrative: "{bukan json" })
+      .where(eq(aiFeedbacks.scope, "ANALISIS"));
+    const view = await getNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini));
+    expect(view.source).toBe("TEMPLATE");
   });
 });
 

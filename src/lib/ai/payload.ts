@@ -4,6 +4,7 @@
 // dan hanya dipakai server untuk mengisi placeholder {pos_n} saat ditampilkan.
 
 import {
+  AI_FREQUENT_MIN_COUNT,
   AI_MAX_LABELS,
   AI_SAVING_CUT_PERCENTS,
   AI_TREND_STABLE_PERCENT,
@@ -12,6 +13,7 @@ import type { ExpenseTier, RegressionStatus } from "@/lib/domain/enums";
 import {
   computeMonthlyRecap,
   detectBoncos,
+  type BoncosItemSummary,
   type BoncosReport,
   type MonthlyRecapItem,
   type TransactionWithLabel,
@@ -59,6 +61,7 @@ export type DashboardPayload = CommonPayload & {
   tingkat_risiko: RiskLevel;
   tier_terbesar: ExpenseTier | null;
   persen_tier_terbesar: number | null;
+  kelebihan_per_hari: number;
   pos_terbesar: {
     tier: ExpenseTier;
     nominal: number;
@@ -88,6 +91,8 @@ export type AnalisisPayload = CommonPayload & {
       }[]
     | null;
   skenario_hemat: { pangkas_persen: number; hemat_per_hari: number }[];
+  /** Pos dengan transaksi terbanyak dari semua pos, tanpa label (K27). */
+  pos_tersering: { tier: ExpenseTier; jumlah_transaksi: number } | null;
 };
 
 export type WarningCode = "W-01" | "W-02" | "W-03" | "W-04";
@@ -117,6 +122,8 @@ export type AiInputs = {
   analytics: EngineResult;
   openingBalance: number;
   boncos: BoncosReport;
+  /** Pos dengan transaksi terbanyak; seri dimenangkan nominal terbesar. */
+  frequentItem: BoncosItemSummary | null;
   monthlyRecap: readonly MonthlyRecapItem[];
   safeLimit: SafeLimit;
   risk: RiskLevel;
@@ -143,6 +150,7 @@ export function buildAiInputs(args: {
     analytics,
     openingBalance: args.openingBalance,
     boncos: detectBoncos(args.transactions, AI_MAX_LABELS),
+    frequentItem: mostFrequentItem(args.transactions),
     monthlyRecap: computeMonthlyRecap(args.transactions),
     safeLimit,
     risk: computeRiskLevel({
@@ -155,9 +163,36 @@ export function buildAiInputs(args: {
   };
 }
 
-/** Nama pos sesuai peringkat pos_teratas / pos_terbesar. Tidak dikirim ke Gemini. */
-export function posLabels(inputs: AiInputs): string[] {
-  return inputs.boncos.topItems.map((item) => item.label);
+/** Pos dengan transaksi terbanyak dari semua pos (bukan hanya lima teratas). */
+function mostFrequentItem(
+  transactions: readonly TransactionWithLabel[],
+): BoncosItemSummary | null {
+  // Urutan detectBoncos sudah dari nominal terbesar, jadi seri jatuh ke nominal.
+  const all = detectBoncos(transactions, Number.POSITIVE_INFINITY).topItems;
+  let best: BoncosItemSummary | null = null;
+  for (const item of all) {
+    if (!best || item.count > best.count) best = item;
+  }
+  return best && best.count >= AI_FREQUENT_MIN_COUNT ? best : null;
+}
+
+/** Nama pos untuk tampilan. Tidak pernah dikirim ke Gemini (K14). */
+export type AiLabels = {
+  /** Sesuai peringkat pos_teratas / pos_terbesar. */
+  pos: readonly string[];
+  posTersering: string | null;
+};
+
+export function posLabels(inputs: AiInputs): AiLabels {
+  return {
+    pos: inputs.boncos.topItems.map((item) => item.label),
+    posTersering: inputs.frequentItem?.label ?? null,
+  };
+}
+
+/** Rata-rata pengeluaran harian di atas batas aman, 0 bila tidak melebihi. */
+function excessPerDay(analytics: EngineResult, safeLimit: SafeLimit): number {
+  return Math.max(0, roundBurnRate(analytics) - (safeLimit.dailyLimit ?? 0));
 }
 
 function percentOf(part: number, total: number): number | null {
@@ -215,6 +250,7 @@ export function buildDashboardPayload(inputs: AiInputs): DashboardPayload {
       : null,
     batas_aman_harian: safeLimit.dailyLimit,
     sisa_hari: safeLimit.remainingDays,
+    kelebihan_per_hari: excessPerDay(analytics, safeLimit),
   };
 }
 
@@ -260,6 +296,12 @@ export function buildAnalisisPayload(inputs: AiInputs): AnalisisPayload {
         0,
       ),
     })),
+    pos_tersering: inputs.frequentItem
+      ? {
+          tier: inputs.frequentItem.tier,
+          jumlah_transaksi: inputs.frequentItem.count,
+        }
+      : null,
   };
 }
 
@@ -279,7 +321,6 @@ export function trendDirection(
 export function buildRunwayPayload(inputs: AiInputs): RunwayPayload {
   const { analytics, safeLimit } = inputs;
   const burn = roundBurnRate(analytics);
-  const limit = safeLimit.dailyLimit ?? 0;
   return {
     ...commonPayload(inputs),
     saldo_sekarang: analytics.currentBalance,
@@ -291,7 +332,7 @@ export function buildRunwayPayload(inputs: AiInputs): RunwayPayload {
     tingkat_risiko: inputs.risk,
     batas_aman_harian: safeLimit.dailyLimit,
     sisa_hari: safeLimit.remainingDays,
-    kelebihan_per_hari: Math.max(0, burn - limit),
+    kelebihan_per_hari: excessPerDay(analytics, safeLimit),
     kode_peringatan: [...inputs.warningCodes],
   };
 }

@@ -14,6 +14,7 @@ import { formatDecimal, formatPercent } from "@/lib/format/number";
 import { formatRupiah } from "@/lib/format/rupiah";
 
 import type {
+  AiLabels,
   AiScope,
   AnalisisPayload,
   CommonPayload,
@@ -61,18 +62,27 @@ function runwayDays(value: number | null): string | null {
   return value === null ? null : formatDecimal(value, RUNWAY_DECIMALS);
 }
 
-function posName(rank: number, labels: readonly string[] | null): string {
-  if (labels === null) return `nama pos peringkat ${rank}`;
-  const label = labels[rank - 1]?.trim();
-  if (!label) return `Pos ${rank}`;
+function clip(label: string): string {
   return label.length > AI_LABEL_MAX_CHARS
     ? `${label.slice(0, AI_LABEL_MAX_CHARS - 1).trimEnd()}${ELLIPSIS}`
     : label;
 }
 
+function posName(rank: number, labels: AiLabels | null): string {
+  if (labels === null) return `nama pos peringkat ${rank}`;
+  const label = labels.pos[rank - 1]?.trim();
+  return label ? clip(label) : `Pos ${rank}`;
+}
+
+function frequentName(labels: AiLabels | null): string {
+  if (labels === null) return "nama pos paling sering";
+  const label = labels.posTersering?.trim();
+  return label ? clip(label) : "Pos paling sering";
+}
+
 function dashboard(
   p: DashboardPayload,
-  labels: readonly string[] | null,
+  labels: AiLabels | null,
 ): PlaceholderMap {
   const map = common(p);
   map.total_pemasukan = formatRupiah(p.total_pemasukan);
@@ -81,6 +91,9 @@ function dashboard(
   map.status_runway = REGRESSION_STATUS_LABELS[p.status_runway];
   map.tingkat_risiko = RISK_LEVEL_LABELS[p.tingkat_risiko];
   map.sisa_hari = count(p.sisa_hari);
+  // Tanpa batas aman (saldo habis) selisih terhadap batas tidak bermakna (K27).
+  if (p.batas_aman_harian !== null)
+    map.kelebihan_per_hari = formatRupiah(p.kelebihan_per_hari);
   setIf(map, "runway_hari", runwayDays(p.runway_hari));
   setIf(
     map,
@@ -122,7 +135,7 @@ const TIER_KEYS = [
 
 function analisis(
   p: AnalisisPayload,
-  labels: readonly string[] | null,
+  labels: AiLabels | null,
 ): PlaceholderMap {
   const map = common(p);
   for (const [tier, key] of TIER_KEYS) {
@@ -145,6 +158,11 @@ function analisis(
     map.pemasukan_internal = formatRupiah(p.pemasukan_per_sumber.INTERNAL);
     map.pemasukan_eksternal = formatRupiah(p.pemasukan_per_sumber.EKSTERNAL);
   }
+  if (p.pos_tersering) {
+    map.pos_tersering = frequentName(labels);
+    map.pos_tersering_tier = EXPENSE_TIER_LABELS[p.pos_tersering.tier];
+    map.pos_tersering_transaksi = count(p.pos_tersering.jumlah_transaksi);
+  }
   p.skenario_hemat.forEach((s, i) => {
     map[`skenario_${i + 1}_pangkas`] = formatPercent(s.pangkas_persen);
     map[`skenario_${i + 1}_hemat_per_hari`] = formatRupiah(s.hemat_per_hari);
@@ -159,7 +177,9 @@ function runway(p: RunwayPayload): PlaceholderMap {
   map.status_runway = REGRESSION_STATUS_LABELS[p.status_runway];
   map.tingkat_risiko = RISK_LEVEL_LABELS[p.tingkat_risiko];
   map.sisa_hari = count(p.sisa_hari);
-  map.kelebihan_per_hari = formatRupiah(p.kelebihan_per_hari);
+  // Tanpa batas aman (saldo habis) selisih terhadap batas tidak bermakna (K27).
+  if (p.batas_aman_harian !== null)
+    map.kelebihan_per_hari = formatRupiah(p.kelebihan_per_hari);
   setIf(map, "runway_hari", runwayDays(p.runway_hari));
   setIf(
     map,
@@ -183,7 +203,7 @@ function runway(p: RunwayPayload): PlaceholderMap {
 export function placeholderValues<S extends AiScope>(
   scope: S,
   payload: PayloadByScope[S],
-  labels: readonly string[] | null,
+  labels: AiLabels | null,
 ): PlaceholderMap {
   switch (scope) {
     case "DASHBOARD":

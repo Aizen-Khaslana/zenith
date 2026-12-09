@@ -99,7 +99,7 @@ export const AI_COOLDOWN_MS = {
   RUNWAY: 60_000,
 } as const;
 /** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
-export const PROMPT_VERSION = "2.2.0";
+export const PROMPT_VERSION = "3.0.0";
 /** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
 export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 /**
@@ -107,16 +107,31 @@ export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
  * banyak persentase ini dari rata-rata pengeluaran harian.
  */
 export const AI_TREND_STABLE_PERCENT = 5;
-/** Batas karakter keluaran setelah placeholder diganti, dan jumlah butir. */
+/**
+ * Batas karakter keluaran setelah placeholder diganti, dan jumlah butir.
+ * Jumlah butir dibatasi sejak B1 (K27): DASHBOARD paling banyak 2 poin,
+ * ANALISIS ringkasan 1 kalimat dengan paling banyak 2 temuan dan 2
+ * rekomendasi, RUNWAY paling banyak 2 langkah.
+ */
 export const AI_OUTPUT_LIMITS = {
-  DASHBOARD: { judul: 80, poinMin: 2, poinMax: 3, poinTeks: 110, saran: 120 },
+  DASHBOARD: {
+    judul: 80,
+    poinMin: 1,
+    poinMax: 2,
+    poinTeks: 110,
+    /** Panduan untuk model, bukan batas validasi (K27). */
+    poinKata: 12,
+    saran: 120,
+  },
   ANALISIS: {
     ringkasan: 160,
-    temuan: 3,
+    ringkasanKalimat: 1,
+    temuanMin: 1,
+    temuanMax: 2,
     temuanJudul: 50,
     temuanDetail: 140,
-    rekomendasiMin: 2,
-    rekomendasiMax: 3,
+    rekomendasiMin: 1,
+    rekomendasiMax: 2,
     aksi: 110,
     /** Panduan untuk model, bukan batas validasi (K24). */
     aksiKata: 12,
@@ -124,8 +139,8 @@ export const AI_OUTPUT_LIMITS = {
   RUNWAY: {
     ringkasan: 160,
     penjelasanRisiko: 140,
-    langkahMin: 2,
-    langkahMax: 3,
+    langkahMin: 1,
+    langkahMax: 2,
     aksi: 110,
     /** Panduan untuk model, bukan batas validasi (K25). */
     aksiKata: 12,
@@ -133,6 +148,89 @@ export const AI_OUTPUT_LIMITS = {
 } as const;
 /** Perkiraan panjang satu placeholder setelah dirender, untuk panduan prompt (K24). */
 export const AI_PLACEHOLDER_RENDER_CHARS = 12;
+/**
+ * Placeholder yang nilainya sudah tampil sebagai kartu di tab tempat narasi
+ * muncul (K27). Tidak boleh dipakai di judul, ringkasan, poin, temuan, dan
+ * penjelasan risiko, kecuali kalimat kehilangan makna tanpanya. Saran boleh
+ * memakainya. Daftar pos_n berlaku untuk n sampai AI_MAX_LABELS.
+ */
+export const AI_CARD_PLACEHOLDERS = {
+  // Tab Ringkasan: kartu EKG, tiga StatCard, kartu Daya Tahan, donut
+  // Alokasi, chip Rekapitulasi, dan bilah direktori (jumlah transaksi).
+  DASHBOARD: [
+    "status_kesehatan",
+    "ncf_persen",
+    "total_pemasukan",
+    "total_pengeluaran",
+    "saldo_sekarang",
+    "runway_hari",
+    "tanggal_habis",
+    "status_runway",
+    "tier_terbesar",
+    "persen_tier_terbesar",
+    "batas_aman_harian",
+    "jumlah_transaksi",
+  ],
+  // Tab Analisis: donut dan bar kategori, kartu Komposisi Pemasukan, daftar
+  // lima pos terbesar, dan bilah direktori.
+  ANALISIS: [
+    "pengeluaran_primer",
+    "pengeluaran_sekunder",
+    "pengeluaran_tersier",
+    "persen_primer",
+    "persen_sekunder",
+    "persen_tersier",
+    "pos_n",
+    "pos_n_tier",
+    "pos_n_nominal",
+    "pos_n_persen",
+    "pemasukan_internal",
+    "pemasukan_eksternal",
+    "jumlah_transaksi",
+  ],
+  // Tab Runway: chip risiko, dua StatCard, garis waktu, dan bilah direktori.
+  RUNWAY: [
+    "runway_hari",
+    "tanggal_habis",
+    "burn_rate",
+    "tingkat_risiko",
+    "status_runway",
+    "jumlah_transaksi",
+  ],
+} as const;
+/**
+ * Frasa terlarang pada keluaran AI (K27), dicocokkan tanpa membedakan huruf
+ * besar. Sapaan dan pengisi hanya di awal kalimat; frasa samar dan istilah
+ * teknis di mana saja; judul generik sebagai awalan judul atau ringkasan.
+ */
+export const AI_FORBIDDEN_PHRASES = {
+  sapaan: ["halo", "hai", "selamat"],
+  pengisi: ["mari", "berikut", "perlu diketahui"],
+  samar: ["kategori utama"],
+  istilahTeknis: [
+    "skenario pangkas",
+    "skenario pemangkasan",
+    "skenario hemat",
+  ],
+  judulGenerik: [
+    "ringkasan keuangan",
+    "ringkasan arus kas",
+    "ringkasan analisis",
+    "ringkasan umur saldo",
+    "kondisi keuangan anda",
+  ],
+} as const;
+/** Pos paling sering baru dilaporkan bila tercatat paling sedikit sekian kali (K27). */
+export const AI_FREQUENT_MIN_COUNT = 2;
+/** Nama kategori yang wajib muncul di rekomendasi ANALISIS (K27). */
+export const AI_CATEGORY_WORDS = ["primer", "sekunder", "tersier"] as const;
+/** Target uji langsung isi AI per scope (K27). */
+export const AI_LIVE_TEST_TARGETS = {
+  panggilanPerScope: 30,
+  minimalTampilGemini: 29,
+  latensiTerlamaMs: 8_000,
+  maksimalUlangAngkaKartu: 3,
+} as const;
 /** Tingkat risiko TINGGI bila runway kurang dari jumlah hari ini (K15). */
 export const RISK_HIGH_RUNWAY_DAYS = 7;
 

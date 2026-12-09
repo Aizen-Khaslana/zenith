@@ -45,7 +45,7 @@ describe("payload AI tidak membocorkan data pribadi (K14)", () => {
   test("nama pos hanya muncul di nilai tampilan", () => {
     const payload = buildPayload("ANALISIS", inputs);
     const display = placeholderValues("ANALISIS", payload, posLabels(inputs));
-    expect(Object.values(display)).toContain(posLabels(inputs)[0]!);
+    expect(Object.values(display)).toContain(posLabels(inputs).pos[0]!);
     const forAi = placeholderValues("ANALISIS", payload, null);
     expect(forAi.pos_1).toBe("nama pos peringkat 1");
   });
@@ -137,11 +137,13 @@ describe("user message hanya nama placeholder (K23)", () => {
         .split("\n")
         .filter((line) => !line.startsWith(BATAS))
         .join("\n");
-      expect(body.replace(/\{[a-z0-9_]+\}/g, "")).not.toMatch(/\d/);
+      const stripped = body.replace(/\{[a-z0-9_]+\}/g, "");
+      expect(stripped).not.toMatch(/\d/);
       const display = placeholderValues(scope, payload, posLabels(inputs));
       for (const [name, value] of Object.entries(display)) {
         expect(message).toContain(`{${name}}`);
-        if (/\d/.test(value)) expect(body).not.toContain(value);
+        // Nama placeholder boleh berdigit ({pos_3}), jadi nilai dicari di luarnya.
+        if (/\d/.test(value)) expect(stripped).not.toContain(value);
       }
       expect(message).not.toMatch(/Rp\s?\d/);
     },

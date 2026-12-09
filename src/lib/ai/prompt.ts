@@ -3,6 +3,8 @@
 // tidak dianggap sesuai (K11).
 
 import {
+  AI_CARD_PLACEHOLDERS,
+  AI_FORBIDDEN_PHRASES,
   AI_OUTPUT_LIMITS,
   AI_PLACEHOLDER_RENDER_CHARS,
   PROMPT_VERSION,
@@ -22,9 +24,14 @@ import { placeholderValues } from "./render";
 
 export { PROMPT_VERSION };
 
+const quoted = (list: readonly string[]) =>
+  list.map((w) => `"${w.charAt(0).toUpperCase()}${w.slice(1)}"`).join(", ");
+
 export const SYSTEM_INSTRUCTION = `Anda adalah asisten analisis keuangan untuk mahasiswa di aplikasi Zenith.
-Tulis ringkasan singkat dalam bahasa Indonesia yang baku, ramah, dan lugas,
-berdasarkan konteks yang diberikan. Sapa pengguna dengan "Anda".
+Tulis teks singkat dalam bahasa Indonesia yang baku dan lugas, berdasarkan
+konteks yang diberikan. Teks tampil di samping kartu angka, jadi tugas Anda
+menambah informasi yang tidak ada di kartu, bukan membacakan ulang kartu.
+Bila perlu menyebut pengguna, pakai "Anda".
 
 Aturan:
 1. Semua angka, nominal Rupiah, persen, jumlah hari, dan tanggal HANYA boleh
@@ -57,7 +64,26 @@ Aturan:
 7. Jangan menyebut nama pengguna.
 8. Patuhi batas panjang tiap field. Tanpa emoji, tanpa markdown, tanpa tanda
    hubung panjang.
-9. Keluarkan hanya JSON sesuai skema.`;
+9. Keluarkan hanya JSON sesuai skema.
+10. Placeholder bertanda "sudah tampil di kartu" jangan dipakai di judul,
+   ringkasan, poin, temuan, dan penjelasan risiko, kecuali kalimatnya
+   kehilangan makna tanpa placeholder itu. Saran dan langkah boleh memakainya.
+11. Judul dan kalimat pembuka adalah kesimpulan yang spesifik untuk data ini.
+   Jangan membuka dengan sapaan (${quoted(AI_FORBIDDEN_PHRASES.sapaan)}) atau
+   kalimat pengisi (${quoted(AI_FORBIDDEN_PHRASES.pengisi)}). Jangan memakai
+   judul yang sama dengan label kartu, misalnya ${quoted(AI_FORBIDDEN_PHRASES.judulGenerik)}.
+   Jangan menulis frasa samar ${quoted(AI_FORBIDDEN_PHRASES.samar)}: sebut nama
+   kategorinya.
+   Salah: "Halo, berikut ringkasan keuangan Anda."
+   Benar: "Belanja Tersier mendorong pengeluaran harian naik."
+12. Setiap saran, rekomendasi, dan langkah diawali kata kerja perintah,
+   menyebut kategori atau objek yang dituju, dan memuat paling sedikit satu
+   placeholder nominal (yang keterangannya "sudah memuat Rp").
+   Jangan menulis ${quoted(AI_FORBIDDEN_PHRASES.istilahTeknis)}: tulis tindakan
+   nyatanya.
+   Salah: "Terapkan skenario pangkas sebesar {skenario_1_pangkas}."
+   Benar: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari} per hari."
+   Benar: "Tahan pengeluaran harian di bawah {batas_aman_harian}."`;
 
 const D = AI_OUTPUT_LIMITS.DASHBOARD;
 const A = AI_OUTPUT_LIMITS.ANALISIS;
@@ -66,21 +92,24 @@ const R = AI_OUTPUT_LIMITS.RUNWAY;
 const BRIEFS: Record<AiScope, { tugas: string; fokus: string; batas: string }> =
   {
     DASHBOARD: {
-      tugas: "tulis ringkasan satu layar tentang kondisi keuangan ini.",
+      tugas:
+        "tulis ringkasan satu layar untuk tab Ringkasan. Kartu di bawahnya sudah menampilkan status, rasio bersih, total pemasukan, total pengeluaran, saldo, umur saldo, tanggal habis, porsi kategori, dan batas aman.",
       fokus:
-        "kondisi keseluruhan, satu risiko utama, satu saran yang bisa dilakukan hari ini.",
-      batas: `judul paling banyak ${D.judul} karakter; poin ${D.poinMin} sampai ${D.poinMax} butir, teks tiap butir paling banyak ${D.poinTeks} karakter, ikon salah satu dari UANG, RUNWAY, PERINGATAN, TREN, HEMAT; saran paling banyak ${D.saran} karakter.`,
+        "judul berupa kesimpulan; poin tentang hal yang tidak terbaca dari kartu: pos pengeluaran terbesar, arah tren pengeluaran, dan selisih pengeluaran harian terhadap batas aman bila konteks_melewati_batas_aman benar; satu saran yang bisa dilakukan hari ini.",
+      batas: `judul paling banyak ${D.judul} karakter; poin ${D.poinMin} sampai ${D.poinMax} butir, teks tiap butir paling banyak ${D.poinTeks} karakter setelah dirender: satu kalimat, paling banyak ${D.poinKata} kata, setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter; ikon salah satu dari UANG, RUNWAY, PERINGATAN, TREN, HEMAT; saran satu kalimat paling banyak ${D.saran} karakter.`,
     },
     ANALISIS: {
-      tugas: "tulis analisis pengeluaran untuk tab Analisis Keuangan.",
+      tugas:
+        "tulis analisis pengeluaran untuk tab Analisis. Kartu di bawahnya sudah menampilkan porsi dan nominal tiap kategori, komposisi pemasukan, dan lima pos terbesar beserta nominalnya.",
       fokus:
-        "komposisi pengeluaran, tiga temuan, rekomendasi yang merujuk ke skenario hemat pada daftar placeholder.",
-      batas: `ringkasan paling banyak ${A.ringkasan} karakter; temuan tepat ${A.temuan} butir, judul paling banyak ${A.temuanJudul} karakter dan detail paling banyak ${A.temuanDetail} karakter; rekomendasi ${A.rekomendasiMin} sampai ${A.rekomendasiMax} butir, aksi paling banyak ${A.aksi} karakter setelah dirender: tulis satu kalimat, paling banyak ${A.aksiKata} kata, tanpa anak kalimat; setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter saat dirender, jadi hemat kata di sekitarnya.`,
+        "ringkasan satu kalimat berupa kesimpulan; temuan berupa perbandingan antarkategori atau antarpos, atau pos yang paling sering dicatat, bukan pengulangan porsi kategori, pos teratas, atau komposisi pemasukan; rekomendasi menyebut nama kategori (Primer, Sekunder, atau Tersier) dan nominal penghematan.",
+      batas: `ringkasan tepat ${A.ringkasanKalimat} kalimat, paling banyak ${A.ringkasan} karakter; temuan ${A.temuanMin} sampai ${A.temuanMax} butir, judul paling banyak ${A.temuanJudul} karakter dan detail paling banyak ${A.temuanDetail} karakter; rekomendasi ${A.rekomendasiMin} sampai ${A.rekomendasiMax} butir, aksi paling banyak ${A.aksi} karakter setelah dirender: tulis satu kalimat, paling banyak ${A.aksiKata} kata, tanpa anak kalimat; setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter saat dirender, jadi hemat kata di sekitarnya.`,
     },
     RUNWAY: {
-      tugas: "tulis analisis umur saldo untuk tab Runway dan Prediksi.",
+      tugas:
+        "tulis analisis umur saldo untuk tab Runway. Kartu di sebelahnya sudah menampilkan chip tingkat risiko, umur saldo, tanggal habis, rata-rata pengeluaran per hari, dan garis waktu.",
       fokus:
-        "umur saldo, arti tingkat risiko, langkah menjaga saldo sampai akhir bulan.",
+        "ringkasan berupa kesimpulan tentang daya tahan saldo; penjelasan_risiko menerangkan SEBAB risiko, misalnya umur saldo lebih pendek dari sisa hari bulan ini atau pengeluaran harian melewati batas aman, tanpa mengulang kata atau label chip risiko dan tanpa tanggal habis; langkah untuk menjaga saldo sampai akhir bulan.",
       batas: `ringkasan paling banyak ${R.ringkasan} karakter; penjelasan_risiko paling banyak ${R.penjelasanRisiko} karakter; langkah ${R.langkahMin} sampai ${R.langkahMax} butir, aksi paling banyak ${R.aksi} karakter setelah dirender: tulis satu kalimat, paling banyak ${R.aksiKata} kata, tanpa anak kalimat; setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter saat dirender, jadi hemat kata di sekitarnya.`,
     },
   };
@@ -114,6 +143,9 @@ const MEANINGS: Record<string, string> = {
   kelebihan_per_hari: "selisih rata-rata pengeluaran harian di atas batas aman",
   pemasukan_internal: "pemasukan dari orang tua atau keluarga",
   pemasukan_eksternal: "pemasukan dari kerja, beasiswa, atau sumber lain",
+  pos_tersering: "nama pos pengeluaran yang paling sering dicatat",
+  pos_tersering_tier: "kategori pos yang paling sering dicatat",
+  pos_tersering_transaksi: "berapa kali pos paling sering itu dicatat",
 };
 
 const TIER_WORDS: Record<string, string> = {
@@ -170,7 +202,8 @@ const DAY_COUNTS = new Set([
 /** Bentuk nilai placeholder setelah dirender (lihat render.ts). */
 export function placeholderUnit(name: string): PlaceholderUnit {
   if (DAY_COUNTS.has(name)) return "HARI";
-  if (name === "jumlah_transaksi") return "ANGKA";
+  if (name === "jumlah_transaksi" || name === "pos_tersering_transaksi")
+    return "ANGKA";
   if (name === "tanggal_habis") return "TANGGAL";
   if (/(^|_)persen(_|$)|_pangkas$/.test(name)) return "PERSEN";
   if (
@@ -190,6 +223,14 @@ const UNIT_NOTES: Record<PlaceholderUnit, string | null> = {
   ANGKA: "angka saja",
   TEKS: null,
 };
+
+const CARD_NOTE = "sudah tampil di kartu";
+
+/** Placeholder yang nilainya sudah tampil sebagai kartu di tab scope ini (K27). */
+export function isCardPlaceholder(scope: AiScope, name: string): boolean {
+  const generic = name.replace(/^pos_\d+/, "pos_n");
+  return (AI_CARD_PLACEHOLDERS[scope] as readonly string[]).includes(generic);
+}
 
 const WARNING_CONTEXT: Record<WarningCode, string> = {
   "W-01": "DATA_TIDAK_TERBARU",
@@ -240,10 +281,13 @@ export function buildContext<S extends AiScope>(
     const d = p as DashboardPayload;
     if (d.tier_terbesar) ctx.konteks_tier_terbesar = d.tier_terbesar;
     if (d.pos_terbesar) ctx.konteks_tier_pos_terbesar = d.pos_terbesar.tier;
+    ctx.konteks_melewati_batas_aman =
+      d.batas_aman_harian !== null && d.kelebihan_per_hari > 0;
     return ctx;
   }
   const r = p as RunwayPayload;
-  ctx.konteks_melewati_batas_aman = r.kelebihan_per_hari > 0;
+  ctx.konteks_melewati_batas_aman =
+    r.batas_aman_harian !== null && r.kelebihan_per_hari > 0;
   ctx.konteks_peringatan = r.kode_peringatan.map((c) => WARNING_CONTEXT[c]);
   return ctx;
 }
@@ -262,8 +306,11 @@ export function buildUserMessage<S extends AiScope>(
   const list = names.map((n) => {
     const meaning = placeholderMeaning(n);
     if (meaning === null) throw new Error(`Arti placeholder {${n}} belum ada`);
-    const note = UNIT_NOTES[placeholderUnit(n)];
-    return `{${n}}: ${meaning}${note ? ` (${note})` : ""}`;
+    const notes = [
+      UNIT_NOTES[placeholderUnit(n)],
+      isCardPlaceholder(scope, n) ? CARD_NOTE : null,
+    ].filter((x): x is string => x !== null);
+    return `{${n}}: ${meaning}${notes.length > 0 ? ` (${notes.join("; ")})` : ""}`;
   });
   return [
     `Scope: ${scope}`,
