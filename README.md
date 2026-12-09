@@ -3,6 +3,11 @@
 Zenith adalah aplikasi web untuk membantu pengguna mengelola dan memahami kondisi keuangan melalui pencatatan transaksi, analisis arus kas, diagnosis pengeluaran, serta simulasi target keuangan. Data disimpan berdasarkan direktori sehingga setiap dataset dapat dikelola dan dianalisis secara terpisah.
 
 Aplikasi menyediakan input transaksi melalui spreadsheet, impor berkas CSV/Excel, ringkasan analitik, dan simulasi skenario keuangan.
+# Zenith
+
+Zenith adalah aplikasi web untuk membantu pengguna mengelola dan memahami kondisi keuangan melalui pencatatan transaksi, analisis arus kas, diagnosis pengeluaran, serta simulasi target keuangan. Data disimpan berdasarkan direktori sehingga setiap dataset dapat dikelola dan dianalisis secara terpisah.
+
+Aplikasi menyediakan input transaksi melalui spreadsheet, impor berkas CSV/Excel, ringkasan analitik, dan simulasi skenario keuangan.
 
 ## Fitur Utama
 
@@ -229,7 +234,3 @@ Seluruh operasi data menggunakan prosedur terlindungi (*protected procedure*) da
 5. Pastikan setiap operasi data memeriksa sesi dan kepemilikan resource.
 6. Jalankan pemeriksaan tipe, pengujian, dan format sebelum mengajukan pull request.
 7. Jangan sertakan secret, data pengguna, atau berkas environment lokal dalam commit.
-
-## Lisensi
-
-Belum ada lisensi open-source yang dinyatakan pada repositori ini. Penggunaan dan distribusi kode mengikuti ketentuan pemilik repositori sampai berkas lisensi ditambahkan.
