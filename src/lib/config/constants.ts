@@ -85,8 +85,7 @@ export const AI_LABEL_MAX_CHARS = 40;
  * Nama model Gemini kelas Flash (K13, K22). Dipatok eksplisit, bukan alias
  * "latest". Satu-satunya tempat nama model didefinisikan.
  */
-// Sementara: kuota harian gemini-3.5-flash-lite habis; nilai asli "gemini-3.5-flash-lite".
-export const AI_MODEL_NAME = "gemini-3.5-flash";
+export const AI_MODEL_NAME = "gemini-3.5-flash-lite";
 /**
  * Model cadangan (K28). Dipakai untuk percobaan berikutnya setelah HTTP 503
  * pertama pada satu permintaan, dengan konfigurasi yang sama. Tidak masuk

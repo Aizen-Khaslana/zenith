@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ActivityIcon,
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
-  LayoutDashboardIcon,
-  PieChartIcon,
-  WalletIcon,
-} from "lucide-react";
+import { ActivityIcon, LayoutDashboardIcon, PieChartIcon } from "lucide-react";
 
 import { AllocationBars } from "@/components/data-display/allocation-bars";
 import { AllocationChart } from "@/components/data-display/allocation-chart";
@@ -29,7 +22,7 @@ import {
   roundRunwayDays,
 } from "@/lib/engine/rounding";
 import type { EngineResult, SafeLimit } from "@/lib/engine/types";
-import { formatLongDate } from "@/lib/format/date";
+import { formatDateRange, formatLongDate } from "@/lib/format/date";
 import {
   EXPENSE_TIER_LABELS,
   REGRESSION_STATUS_LABELS,
@@ -96,16 +89,17 @@ export function DashboardTabs({
       {/* overflow-x-auto membuat overflow-y ikut auto, sehingga garis aktif
           tab (after: bottom -5px) memunculkan scrollbar vertikal bertombol.
           Sumbu Y dikunci dan scrollbar disembunyikan; tab tetap bisa digeser. */}
-      <TabsList className="w-full [scrollbar-width:none] justify-start overflow-x-auto overflow-y-hidden sm:w-fit [&::-webkit-scrollbar]:hidden">
-        <TabsTrigger value="ringkasan" className="gap-1.5">
+      {/* KD-17: tinggi sentuh 44px di ponsel, kembali 32px mulai sm. */}
+      <TabsList className="w-full [scrollbar-width:none] justify-start overflow-x-auto overflow-y-hidden group-data-horizontal/tabs:h-auto sm:w-fit sm:group-data-horizontal/tabs:h-8 [&::-webkit-scrollbar]:hidden">
+        <TabsTrigger value="ringkasan" className="min-h-11 gap-1.5 sm:min-h-0">
           <LayoutDashboardIcon className="size-3.5" />
           Ringkasan
         </TabsTrigger>
-        <TabsTrigger value="analisis" className="gap-1.5">
+        <TabsTrigger value="analisis" className="min-h-11 gap-1.5 sm:min-h-0">
           <PieChartIcon className="size-3.5" />
           Analisis Keuangan
         </TabsTrigger>
-        <TabsTrigger value="runway" className="gap-1.5">
+        <TabsTrigger value="runway" className="min-h-11 gap-1.5 sm:min-h-0">
           <ActivityIcon className="size-3.5" />
           Runway &amp; Prediksi
         </TabsTrigger>
@@ -118,7 +112,7 @@ export function DashboardTabs({
       >
         <WarningList warnings={warnings.summary} />
         {/* Baris 1: Ringkasan AI (K9) + Kartu Kesehatan EKG */}
-        <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <DashboardSummarySection
             directoryId={directoryId}
             initial={narratives.dashboard}
@@ -133,37 +127,23 @@ export function DashboardTabs({
         </div>
 
         {/* Baris 2: 4 KPI Bersih dengan Ikon & Animated Counter */}
-        <div className="zenith-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="zenith-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             label="Total Pemasukan"
             value={<AnimatedRupiah value={analytics.totalIncome} />}
-            hint={
-              <span className="inline-flex items-center gap-1">
-                <ArrowDownLeftIcon className="size-3.5 text-emerald-600" />
-                Saldo awal {formatRupiah(openingBalance)}
-              </span>
-            }
+            hint={`Periode ${formatDateRange(analytics.periodStart, analytics.periodEnd)}`}
           />
           <StatCard
             label="Total Pengeluaran"
             value={<AnimatedRupiah value={analytics.totalExpense} />}
-            hint={
-              <span className="inline-flex items-center gap-1">
-                <ArrowUpRightIcon className="size-3.5 text-amber-600" />
-                Rata-rata {formatRupiah(burnRate)} / hari
-              </span>
-            }
+            hint={`Rata-rata ${formatRupiah(burnRate)} per hari`}
           />
           <StatCard
             variant="inverse"
             label="Saldo Saat Ini"
             value={<AnimatedRupiah value={analytics.currentBalance} />}
-            hint={
-              <span className="inline-flex items-center gap-1">
-                <WalletIcon className="size-3.5 text-emerald-400" />
-                Saldo awal + pemasukan - pengeluaran
-              </span>
-            }
+            hint={`Saldo awal ${formatRupiah(openingBalance)}`}
+            info="Saldo awal ditambah pemasukan, dikurangi pengeluaran."
           />
           <RunwayCard
             runwayStatus={analytics.runwayStatus}
@@ -174,15 +154,16 @@ export function DashboardTabs({
         </div>
 
         {/* Baris 3: Grafik Tren & Alokasi */}
-        <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <ExpenseTrendCard
             analytics={analytics}
             dailyExpenses={dailyExpenses}
+            safeDailyLimit={safeLimit.dailyLimit}
           />
           <section className="bg-card border-border flex flex-col gap-4 rounded-xl border p-6">
             <div>
               <h2 className="text-base font-semibold">Alokasi Pengeluaran</h2>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 Proporsi kategori Primer, Sekunder, dan Tersier.
               </p>
             </div>
@@ -214,13 +195,13 @@ export function DashboardTabs({
           initial={narratives.analisis}
         />
 
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
           <section className="bg-card border-border flex flex-col gap-5 rounded-xl border p-6">
             <div>
               <h2 className="text-base font-semibold">
                 Rincian Kategori Pengeluaran
               </h2>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 Perbandingan Primer, Sekunder, dan Tersier.
               </p>
             </div>
@@ -228,6 +209,7 @@ export function DashboardTabs({
               expensePrimer={analytics.expensePrimer}
               expenseSekunder={analytics.expenseSekunder}
               expenseTersier={analytics.expenseTersier}
+              showLegend={false}
             />
             <AllocationBars
               expensePrimer={analytics.expensePrimer}
@@ -241,26 +223,56 @@ export function DashboardTabs({
               <h2 className="text-base font-semibold">
                 Komposisi Pemasukan (Internal vs Eksternal)
               </h2>
-              <div className="grid gap-3 sm:grid-cols-2">
+              {/* Rancangan 9: komposisi sebagai satu batang dua segmen.
+                  Lebar hanya penyajian dari dua total yang sama. */}
+              {totalInternal + totalExternal > 0 ? (
+                <div
+                  role="img"
+                  aria-label={`Pemasukan internal ${formatRupiah(totalInternal)}, eksternal ${formatRupiah(totalExternal)}`}
+                  className="bg-muted flex h-2.5 w-full overflow-hidden rounded-full"
+                >
+                  <span
+                    className="bg-chart-1 h-full"
+                    style={{
+                      width: `${(totalInternal / (totalInternal + totalExternal)) * 100}%`,
+                    }}
+                  />
+                  <span
+                    className="bg-chart-3 h-full"
+                    style={{
+                      width: `${(totalExternal / (totalInternal + totalExternal)) * 100}%`,
+                    }}
+                  />
+                </div>
+              ) : null}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="bg-muted/50 rounded-lg p-4">
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                    <span
+                      aria-hidden="true"
+                      className="bg-chart-1 size-2.5 rounded-full"
+                    />
                     Pemasukan Internal
                   </p>
-                  <p className="mt-1 text-lg font-bold">
+                  <p className="mt-1 text-lg font-bold tabular-nums">
                     <Rupiah value={totalInternal} />
                   </p>
-                  <p className="text-muted-foreground text-xs">
-                    Uang saku rutin / kiriman
+                  <p className="text-muted-foreground text-sm">
+                    Uang saku rutin atau kiriman
                   </p>
                 </div>
                 <div className="bg-muted/50 rounded-lg p-4">
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                    <span
+                      aria-hidden="true"
+                      className="bg-chart-3 size-2.5 rounded-full"
+                    />
                     Pemasukan Eksternal
                   </p>
-                  <p className="mt-1 text-lg font-bold">
+                  <p className="mt-1 text-lg font-bold tabular-nums">
                     <Rupiah value={totalExternal} />
                   </p>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-sm">
                     Honor, freelance, beasiswa
                   </p>
                 </div>
@@ -276,7 +288,7 @@ export function DashboardTabs({
                   Belum ada transaksi pengeluaran.
                 </p>
               ) : (
-                <div className="space-y-3 text-sm">
+                <div className="space-y-4 text-sm">
                   {boncos.topItems.map((item, i) => {
                     const maxTotal = boncos.topItems[0]?.total ?? 1;
                     const widthPct = Math.max(
@@ -293,7 +305,7 @@ export function DashboardTabs({
                             <p className="truncate font-medium">
                               {i + 1}. {item.label}
                             </p>
-                            <p className="text-muted-foreground text-xs">
+                            <p className="text-muted-foreground text-sm">
                               {EXPENSE_TIER_LABELS[item.tier]} · {item.count}{" "}
                               transaksi
                             </p>
@@ -302,7 +314,7 @@ export function DashboardTabs({
                             <Rupiah value={item.total} />
                           </span>
                         </div>
-                        <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
+                        <div className="bg-muted h-2.5 w-full overflow-hidden rounded-full">
                           <div
                             className="bg-primary/80 h-full rounded-full"
                             style={{ width: `${widthPct}%` }}
@@ -328,14 +340,15 @@ export function DashboardTabs({
         />
         <WarningList warnings={warnings.runway} />
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <StatCard
-            label="Runway (Metode Burn Rate)"
+            label="Saldo cukup untuk"
             value={runwayHeadline(analytics.runwayStatus, runwayDays)}
-            hint={`Burn rate ${formatRupiah(burnRate)} / hari`}
+            hint={`Bila pengeluaran tetap ${formatRupiah(burnRate)} per hari`}
+            info="Metode burn rate: saldo saat ini dibagi rata-rata pengeluaran harian."
           />
           <StatCard
-            label="Prediksi Habis (Regresi Linier)"
+            label="Perkiraan saldo habis"
             value={
               analytics.depletionDate
                 ? formatLongDate(analytics.depletionDate)
@@ -343,8 +356,13 @@ export function DashboardTabs({
             }
             hint={
               analytics.slopeM !== null && analytics.interceptC !== null
-                ? `Persamaan tren: y = ${formatDecimal(analytics.slopeM, 1)}t + ${formatRupiah(Math.round(analytics.interceptC))}`
-                : "Butuh minimal 3 hari pengeluaran unik untuk regresi."
+                ? "Mengikuti arah pengeluaran harian Anda"
+                : "Butuh minimal 3 hari pengeluaran berbeda."
+            }
+            info={
+              analytics.slopeM !== null && analytics.interceptC !== null
+                ? `Metode regresi linier. Persamaan tren: y = ${formatDecimal(analytics.slopeM, 1)}t + ${formatRupiah(Math.round(analytics.interceptC))}, dengan t hari ke berapa.`
+                : "Metode regresi linier membutuhkan minimal 3 hari pengeluaran berbeda."
             }
           />
         </div>
@@ -354,7 +372,11 @@ export function DashboardTabs({
           runwayLabel={runwayHeadline(analytics.runwayStatus, runwayDays)}
         />
 
-        <ExpenseTrendCard analytics={analytics} dailyExpenses={dailyExpenses} />
+        <ExpenseTrendCard
+          analytics={analytics}
+          dailyExpenses={dailyExpenses}
+          safeDailyLimit={safeLimit.dailyLimit}
+        />
       </TabsContent>
     </Tabs>
   );

@@ -38,14 +38,14 @@ export function RunwayCard({
         className,
       )}
     >
-      <h2 className="text-panel-muted-foreground text-[11px] font-semibold uppercase">
+      <h2 className="text-panel-muted-foreground text-sm font-medium">
         Daya tahan keuangan
       </h2>
-      <p className="text-[34px]/10 font-semibold">
+      <p className="text-[34px]/10 font-semibold tabular-nums">
         {runwayHeadline(runwayStatus, runwayDays)}
       </p>
       {note ? (
-        <p className="text-panel-muted-foreground text-[13px]">{note}</p>
+        <p className="text-panel-muted-foreground text-sm">{note}</p>
       ) : null}
       {prediction ? (
         <p className="text-sm font-semibold">{prediction}</p>

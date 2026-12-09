@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatDateRange, formatLongDate, formatShortDate } from "../date";
+import {
+  formatDateRange,
+  formatLongDate,
+  formatMonthYear,
+  formatShortDate,
+} from "../date";
 
 // K-70: {D_max} pada W-01 ditampilkan seperti "14 November 2026",
 // dihitung dari teks YYYY-MM-DD tanpa zona waktu perangkat.
@@ -76,5 +81,18 @@ describe("formatDateRange", () => {
     expect(() => formatDateRange("2026-11-14", "2026-11-01")).toThrow(
       RangeError,
     );
+  });
+});
+
+describe("formatMonthYear (KD-11)", () => {
+  test("bulan rekap menjadi nama bulan dan tahun", () => {
+    expect(formatMonthYear("2026-11")).toBe("November 2026");
+    expect(formatMonthYear("2027-01")).toBe("Januari 2027");
+  });
+
+  test("format salah ditolak", () => {
+    expect(() => formatMonthYear("2026-13")).toThrow(RangeError);
+    expect(() => formatMonthYear("2026-11-01")).toThrow(RangeError);
+    expect(() => formatMonthYear("")).toThrow(RangeError);
   });
 });

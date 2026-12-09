@@ -17,16 +17,16 @@ export default async function DirektoriDataPage() {
       <PageBreadcrumb items={[{ title: "Direktori data" }]} />
       <PageHeader
         title="Direktori data"
-        description="Kelola folder dataset keuangan Anda. Klik kartu untuk langsung membuka Dashboard."
+        description="Kelola direktori keuangan Anda. Klik kartu untuk mengedit data transaksinya."
         action={
           dirs.length > 0 ? (
             <Button
               nativeButton={false}
               render={<Link href="/direktori-data/sheets" />}
-              className="gap-1.5 rounded-sm text-[13px] font-semibold"
+              className="gap-1.5 rounded-sm text-sm font-semibold"
             >
               <PlusIcon className="size-4" />
-              Sheets Baru
+              Direktori baru
             </Button>
           ) : undefined
         }
@@ -39,40 +39,40 @@ export default async function DirektoriDataPage() {
               Mulai dalam 3 langkah mudah
             </h2>
             <p className="text-muted-foreground text-sm">
-              Belum ada dataset keuangan tersimpan. Buat dataset pertama Anda
-              untuk membuka diagnosis Dashboard dan Simulasi Skenario.
+              Belum ada direktori tersimpan. Buat direktori pertama Anda
+              untuk membuka diagnosis Dashboard dan Simulasi skenario.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             <div className="bg-muted/50 rounded-lg p-4">
-              <span className="text-xs font-bold text-emerald-700">
-                LANGKAH 1
+              <span className="text-status-sehat text-sm font-semibold">
+                Langkah 1
               </span>
-              <p className="mt-1 text-sm font-semibold">Buka Sheets Baru</p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                Beri nama dataset dan pilih tema kartu sesuai kebutuhan Anda.
+              <p className="mt-1 text-sm font-semibold">Buat direktori baru</p>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Beri nama direktori dan pilih tema kartu sesuai kebutuhan Anda.
               </p>
             </div>
             <div className="bg-muted/50 rounded-lg p-4">
-              <span className="text-xs font-bold text-emerald-700">
-                LANGKAH 2
+              <span className="text-status-sehat text-sm font-semibold">
+                Langkah 2
               </span>
               <p className="mt-1 text-sm font-semibold">
                 Isi Manual atau Unggah
               </p>
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-sm">
                 Ketik langsung di editor Spreadsheet atau unggah berkas
                 Excel/CSV.
               </p>
             </div>
             <div className="bg-muted/50 rounded-lg p-4">
-              <span className="text-xs font-bold text-emerald-700">
-                LANGKAH 3
+              <span className="text-status-sehat text-sm font-semibold">
+                Langkah 3
               </span>
               <p className="mt-1 text-sm font-semibold">
                 Analisis &amp; Simulasi
               </p>
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-sm">
                 Lihat status kesehatan, deteksi boncos, runway, dan simulasi
                 target.
               </p>
@@ -85,7 +85,7 @@ export default async function DirektoriDataPage() {
               className="gap-2 rounded-sm"
             >
               <UploadIcon className="size-4" />
-              Buat Sheets Pertama
+              Buat direktori pertama
             </Button>
           </div>
         </section>

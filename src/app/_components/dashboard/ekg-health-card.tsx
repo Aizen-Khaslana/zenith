@@ -2,6 +2,7 @@
 
 import { SaldoSekaratBadge } from "@/components/data-display/saldo-sekarat-badge";
 import { StatusBadge } from "@/components/data-display/status-badge";
+import { InfoTip } from "@/components/feedback/info-tip";
 import type { HealthStatus } from "@/lib/domain/enums";
 import { HEALTH_STATUS_COLORS } from "@/lib/engine/constants";
 import { formatPercent } from "@/lib/format/number";
@@ -33,18 +34,14 @@ export function EkgHealthCard({
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground flex items-center gap-2 text-[11px] font-semibold tracking-wide uppercase">
-          <span className="relative flex size-2">
-            <span
-              className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60"
-              style={{ backgroundColor: color }}
-            />
-            <span
-              className="relative inline-flex size-2 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-          </span>
-          Kesehatan Finansial
+        {/* Titik status statis: denyut berulang dihentikan (Rancangan 1). */}
+        <span className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
+          <span
+            aria-hidden="true"
+            className="inline-flex size-2 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          Kesehatan finansial
         </span>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <StatusBadge status={status} />
@@ -71,13 +68,18 @@ export function EkgHealthCard({
       </svg>
 
       <div className="flex flex-col gap-1.5">
-        <p className="text-foreground text-base font-semibold">
-          {ncfPercent === null
-            ? "NCF Ratio tidak tersedia"
-            : `NCF Ratio ${formatPercent(ncfPercent)}`}
+        <div className="text-muted-foreground flex items-center gap-1">
+          <p className="text-sm font-medium">Rasio arus kas bersih</p>
+          <InfoTip label="Cara menghitung rasio arus kas bersih">
+            (Pemasukan dikurangi pengeluaran) dibagi pemasukan. Sehat bila
+            minimal 20%, Rawan bila 0% sampai di bawah 20%, Kritis bila negatif.
+          </InfoTip>
+        </div>
+        <p className="text-foreground text-[32px]/10 font-semibold tabular-nums">
+          {ncfPercent === null ? "Tidak tersedia" : formatPercent(ncfPercent)}
         </p>
         {isSaldoSekarat && sekaratReason ? (
-          <p className="text-status-kritis text-xs font-medium">
+          <p className="text-status-kritis text-sm font-medium">
             {sekaratReason} Status tetap mengikuti rasio arus kas.
           </p>
         ) : null}

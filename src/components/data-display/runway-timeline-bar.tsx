@@ -1,7 +1,12 @@
+import { TIMELINE_LABEL_MIN_GAP_PERCENT } from "@/lib/config/display";
 import { formatLongDate } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
-import { type TimelineMarker } from "./runway-timeline";
+import {
+  canAlignTimelineLabels,
+  timelineLabelAlign,
+  type TimelineMarker,
+} from "./runway-timeline";
 
 const MARKER_STYLE: Record<
   TimelineMarker["kind"],
@@ -21,6 +26,59 @@ const MARKER_STYLE: Record<
   },
 };
 
+const ALIGN_CLASS = {
+  start: "",
+  center: "-translate-x-1/2 text-center",
+  end: "-translate-x-full text-right",
+} as const;
+
+function MarkerText({
+  marker,
+  runwayLabel,
+  align = "start",
+}: {
+  marker: TimelineMarker;
+  runwayLabel: string;
+  align?: keyof typeof ALIGN_CLASS;
+}) {
+  const style = MARKER_STYLE[marker.kind];
+  return (
+    <span
+      className={cn(
+        "flex flex-col",
+        align === "center" && "items-center",
+        align === "end" && "items-end",
+      )}
+    >
+      <span className={cn("text-sm font-semibold tabular-nums", style.text)}>
+        {marker.date ? formatLongDate(marker.date) : runwayLabel}
+      </span>
+      <span className="text-muted-foreground text-sm">{style.caption}</span>
+    </span>
+  );
+}
+
+function MarkerLabel({
+  marker,
+  runwayLabel,
+}: {
+  marker: TimelineMarker;
+  runwayLabel: string;
+}) {
+  return (
+    <li className="flex items-start gap-2">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-1.5 size-2 shrink-0 rounded-full",
+          MARKER_STYLE[marker.kind].dot,
+        )}
+      />
+      <MarkerText marker={marker} runwayLabel={runwayLabel} />
+    </li>
+  );
+}
+
 type RunwayTimelineBarProps = {
   markers: TimelineMarker[];
   /** Teks R yang sudah diformat, untuk penanda durasi runway. */
@@ -35,11 +93,15 @@ export function RunwayTimelineBar({
   markers,
   runwayLabel,
 }: RunwayTimelineBarProps) {
+  const aligned = canAlignTimelineLabels(
+    markers,
+    TIMELINE_LABEL_MIN_GAP_PERCENT,
+  );
   const filled = markers.find(
     (m) => m.kind === "REGRESSION" || m.kind === "AVERAGE_ESTIMATE",
   );
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="relative mx-2 h-3" aria-hidden="true">
         <div className="bg-accent absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full" />
         {filled ? (
@@ -59,27 +121,37 @@ export function RunwayTimelineBar({
           />
         ))}
       </div>
-      <ol className="grid gap-4 sm:grid-cols-3">
-        {markers.map((m) => {
-          const style = MARKER_STYLE[m.kind];
-          return (
-            <li key={m.kind} className="flex items-start gap-2">
-              <span
-                aria-hidden="true"
-                className={cn("mt-1.5 size-2 shrink-0 rounded-full", style.dot)}
-              />
-              <span className="flex flex-col">
-                <span className={cn("text-sm font-semibold", style.text)}>
-                  {m.date ? formatLongDate(m.date) : runwayLabel}
-                </span>
-                <span className="text-muted-foreground text-xs">
-                  {style.caption}
-                </span>
-              </span>
-            </li>
-          );
-        })}
+      {/* Ponsel dan titik rapat: daftar berurutan. Layar lebar dengan jarak
+          cukup: label tepat di bawah titiknya (KD-9). */}
+      <ol
+        className={cn(
+          "grid gap-4 sm:grid-cols-3",
+          aligned && "sm:hidden",
+        )}
+      >
+        {markers.map((m) => (
+          <MarkerLabel key={m.kind} marker={m} runwayLabel={runwayLabel} />
+        ))}
       </ol>
+      {aligned ? (
+        <ol className="relative mx-2 hidden h-14 sm:block">
+          {markers.map((m) => {
+            const align = timelineLabelAlign(m.percent);
+            return (
+              <li
+                key={m.kind}
+                className={cn(
+                  "absolute top-0 flex max-w-[34%]",
+                  ALIGN_CLASS[align],
+                )}
+                style={{ left: `${m.percent}%` }}
+              >
+                <MarkerText marker={m} runwayLabel={runwayLabel} align={align} />
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
     </div>
   );
 }

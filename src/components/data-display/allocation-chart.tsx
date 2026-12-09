@@ -17,6 +17,11 @@ type AllocationChartProps = {
   expensePrimer: number;
   expenseSekunder: number;
   expenseTersier: number;
+  /**
+   * Legenda per kategori di bawah donut. Dimatikan bila kartu sudah memuat
+   * AllocationBars dengan penanda warna yang sama (KD-2).
+   */
+  showLegend?: boolean;
   className?: string;
 };
 
@@ -25,6 +30,7 @@ export function AllocationChart({
   expensePrimer,
   expenseSekunder,
   expenseTersier,
+  showLegend = true,
   className,
 }: AllocationChartProps) {
   const amounts: Record<ExpenseTier, number> = {
@@ -38,7 +44,7 @@ export function AllocationChart({
     return (
       <EmptyState
         icon={PieChartIcon}
-        title="Belum ada pengeluaran pada dataset ini"
+        title="Belum ada pengeluaran pada direktori ini"
         description="Alokasi pengeluaran tampil setelah ada transaksi Pengeluaran."
         className={cn("border-0 py-8", className)}
       />
@@ -86,13 +92,12 @@ export function AllocationChart({
           </ResponsiveContainer>
         </div>
         <div className="flex flex-col gap-1">
-          <p className="text-muted-foreground text-[11px] font-semibold uppercase">
-            Total
-          </p>
-          <Rupiah value={total} className="text-2xl font-semibold" />
-          <p className="text-muted-foreground text-[13px]">3 kategori</p>
+          <p className="text-muted-foreground text-sm">Total</p>
+          <Rupiah value={total} className="text-2xl font-semibold tabular-nums" />
+          <p className="text-muted-foreground text-sm">3 kategori</p>
         </div>
       </div>
+      {showLegend ? (
       <ul className="flex flex-col gap-3">
         {slices.map((s) => (
           <li
@@ -112,6 +117,7 @@ export function AllocationChart({
           </li>
         ))}
       </ul>
+      ) : null}
     </div>
   );
 }

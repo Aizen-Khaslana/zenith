@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { Banner } from "@/components/feedback/banner";
 import { SelectMenu } from "@/components/select-menu";
 import { Button } from "@/components/ui/button";
+import { NominalInput } from "@/components/form/nominal-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -36,7 +37,16 @@ import {
   MAX_SEKUNDER_CUT_PERCENT,
   MAX_TERSIER_CUT_PERCENT,
 } from "@/lib/engine/constants";
+import { MAX_AMOUNT, MAX_TARGET_DAYS } from "@/lib/config/constants";
+import {
+  SIM_AMOUNT_SLIDER_MAX,
+  SIM_AMOUNT_SLIDER_MIN,
+  SIM_AMOUNT_SLIDER_STEP,
+  SIM_DAYS_SLIDER_MAX,
+  SIM_DAYS_SLIDER_MIN,
+} from "@/lib/config/display";
 import { downloadSimulationPdf } from "@/lib/export/simulation-pdf";
+import { TIER_BG } from "@/components/data-display/tier-style";
 import { SCENARIO_TYPE_LABELS } from "@/lib/format/labels";
 import { formatRupiah, formatRupiahCompact } from "@/lib/format/rupiah";
 import { simulationInputSchema } from "@/lib/schemas/simulation";
@@ -44,10 +54,11 @@ import { cn } from "@/lib/utils";
 import { api } from "@/trpc/react";
 
 import {
-  CAUTION_TEXT,
+  feasibilityNote,
   formatDailySaving,
-  needsCashflowCaution,
+  nominalLimitMessage,
   simulationNotes,
+  sliderPosition,
 } from "./simulation-notes";
 
 const QUICK_DAYS = [20, 35, 60, 90] as const;
@@ -89,21 +100,21 @@ const VERDICT_META: Record<
   }
 > = {
   REALISTIS: {
-    pillClass: "bg-emerald-50 text-emerald-700",
+    pillClass: "bg-status-sehat-soft text-status-sehat",
     shortLabel: "Realistis",
     label: "Realistis · Tanpa Pemangkasan",
     headline: "Target dapat dicapai dengan surplus arus kas saat ini.",
     sub: "Kebutuhan Primer, Sekunder, dan Tersier Anda tetap aman.",
   },
   PERLU_HEMAT: {
-    pillClass: "bg-amber-50 text-amber-800",
+    pillClass: "bg-status-rawan-soft text-status-rawan",
     shortLabel: "Perlu Hemat",
     label: "Realistis · Butuh Penyesuaian",
     headline: "Pangkas pengeluaran fleksibel sesuai resep di samping.",
     sub: "Target dapat dicapai tanpa mengorbankan kebutuhan pokok.",
   },
   TIDAK_REALISTIS: {
-    pillClass: "bg-red-50 text-red-700",
+    pillClass: "bg-status-kritis-soft text-status-kritis",
     shortLabel: "Tidak Realistis",
     label: "Tidak Realistis · Perlu Opsi Lain",
     headline: "Target melampaui kapasitas penghematan maksimal saat ini.",
@@ -132,15 +143,15 @@ function ProgressRow({
 }) {
   return (
     <div className="space-y-1.5 py-1.5">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-sm">
         <div>
           <p className="font-semibold">
             {step}. {label}
           </p>
-          <p className="text-muted-foreground text-[11px]">{rangeNote}</p>
+          <p className="text-muted-foreground text-sm">{rangeNote}</p>
         </div>
         {locked ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+          <span className="bg-status-sehat-soft text-status-sehat inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold">
             <LockIcon className="size-3" />
             Aman · 0%
           </span>
@@ -159,7 +170,7 @@ function ProgressRow({
           style={{ width: `${Math.min(100, Math.max(2, percent))}%` }}
         />
       </div>
-      <p className="text-muted-foreground text-[11px]">{subNote}</p>
+      <p className="text-muted-foreground text-sm">{subNote}</p>
     </div>
   );
 }
@@ -202,8 +213,8 @@ export function ReverseSimulatorClient({
       !Number.isFinite(days) ||
       amt < 1 ||
       days < 1 ||
-      amt > 999_999_999 ||
-      days > 1_825
+      amt > MAX_AMOUNT ||
+      days > MAX_TARGET_DAYS
     ) {
       return null;
     }
@@ -293,6 +304,10 @@ export function ReverseSimulatorClient({
   }
 
   const parsedAmountNum = Math.max(0, Math.floor(Number(targetAmount) || 0));
+  const amountLimitMessage = nominalLimitMessage(
+    targetAmount === "" ? null : parsedAmountNum,
+    MAX_AMOUNT,
+  );
   const parsedDaysNum = Math.max(1, Math.floor(Number(targetDays) || 60));
 
   return (
@@ -304,7 +319,7 @@ export function ReverseSimulatorClient({
             <h2 className="text-sm font-semibold">
               Daftar Skenario ({scenarios.length})
             </h2>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-sm">
               Bandingkan beberapa target dalam direktori {directoryName}.
             </p>
           </div>
@@ -313,7 +328,7 @@ export function ReverseSimulatorClient({
             variant="outline"
             size="sm"
             onClick={startNewScenario}
-            className="gap-1.5 rounded-sm text-xs font-semibold"
+            className="gap-1.5 rounded-sm text-sm font-semibold"
           >
             <PlusIcon className="size-3.5" />
             Skenario Baru
@@ -321,7 +336,7 @@ export function ReverseSimulatorClient({
         </div>
 
         {scenarios.length > 0 ? (
-          <div className="zenith-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="zenith-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {scenarios.map((item) => {
               const isSelected = item.id === activeId;
               const simRes = computeReverseSimulation({
@@ -350,19 +365,19 @@ export function ReverseSimulatorClient({
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="bg-muted flex size-8 items-center justify-center rounded-lg">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="bg-muted flex size-8 shrink-0 items-center justify-center rounded-lg">
                         {item.scenarioType === "BARANG_IMPIAN" ? (
-                          <TargetIcon className="size-4 text-emerald-700" />
+                          <TargetIcon className="text-status-sehat size-4" />
                         ) : (
-                          <ReceiptIcon className="size-4 text-amber-700" />
+                          <ReceiptIcon className="text-status-rawan size-4" />
                         )}
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
                           {item.title}
                         </p>
-                        <p className="text-muted-foreground text-[11px]">
+                        <p className="text-muted-foreground text-sm">
                           {formatRupiahCompact(item.targetAmount)} ·{" "}
                           {item.targetDays} hari
                         </p>
@@ -389,13 +404,13 @@ export function ReverseSimulatorClient({
                   <div className="flex items-center justify-between pt-1">
                     <span
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                        "rounded-full px-2.5 py-0.5 text-sm font-semibold",
                         meta.pillClass,
                       )}
                     >
                       {meta.shortLabel}
                     </span>
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="text-muted-foreground text-sm">
                       {isSelected ? "Sedang dibuka" : "Klik untuk uji"}
                     </span>
                   </div>
@@ -403,7 +418,12 @@ export function ReverseSimulatorClient({
               );
             })}
           </div>
-        ) : null}
+        ) : (
+          <p className="bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-sm">
+            Belum ada skenario tersimpan. Simpan target di bawah untuk
+            membandingkannya.
+          </p>
+        )}
       </section>
 
       {/* Kartu Input + Live Sliders */}
@@ -413,7 +433,7 @@ export function ReverseSimulatorClient({
             <h2 className="text-base font-semibold">
               {activeId ? "Edit Skenario Terpilih" : "Uji Target Baru"}
             </h2>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-sm">
               Geser slider di bawah untuk melihat simulasi real-time dari{" "}
               {directoryName} (Saldo: {formatRupiah(base.currentBalance)})
             </p>
@@ -438,7 +458,7 @@ export function ReverseSimulatorClient({
                   summaryNote,
                 })
               }
-              className="gap-1.5 rounded-sm text-xs font-semibold"
+              className="gap-1.5 rounded-sm text-sm font-semibold"
             >
               <FileDownIcon className="size-3.5" />
               Unduh Laporan PDF
@@ -447,11 +467,15 @@ export function ReverseSimulatorClient({
         </div>
 
         <form onSubmit={handleSave} className="space-y-5">
-          <div className="grid gap-4 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto] md:items-end">
+          {/* B2.1 T7: dua kolom mulai sm, lima kolom mulai lg. Kolom minmax(0)
+              agar isi tidak melebarkan grid; items-start agar pesan galat di
+              bawah nominal tidak menggeser kotak lain. */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-start">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sim-title">Nama Target</Label>
+              <Label htmlFor="sim-title">Nama target</Label>
               <Input
                 id="sim-title"
+                className="h-10"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={60}
@@ -473,85 +497,101 @@ export function ReverseSimulatorClient({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sim-amount">
-                Nominal Target{" "}
-                {parsedAmountNum > 0 ? (
-                  <span className="text-muted-foreground font-normal">
-                    ({formatRupiah(parsedAmountNum)})
-                  </span>
-                ) : null}
-              </Label>
-              <Input
+              <Label htmlFor="sim-amount">Nominal target (Rp)</Label>
+              <NominalInput
                 id="sim-amount"
-                type="number"
-                min={1}
-                value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
-                placeholder="3000000"
+                aria-invalid={amountLimitMessage ? true : undefined}
+                aria-describedby={
+                  amountLimitMessage ? "sim-amount-error" : undefined
+                }
+                value={targetAmount === "" ? null : Number(targetAmount)}
+                onValueChange={(next) =>
+                  setTargetAmount(next === null ? "" : String(next))
+                }
+                placeholder="3.000.000"
+                className="h-10"
               />
+              {amountLimitMessage ? (
+                <p
+                  id="sim-amount-error"
+                  role="alert"
+                  className="text-status-kritis text-sm"
+                >
+                  {amountLimitMessage}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="sim-days">Target Durasi (Hari)</Label>
+              <Label htmlFor="sim-days">Durasi target (hari)</Label>
               <Input
                 id="sim-days"
+                className="h-10 tabular-nums"
                 type="number"
                 min={1}
-                max={1825}
+                max={MAX_TARGET_DAYS}
                 value={targetDays}
                 onChange={(e) => setTargetDays(e.target.value)}
               />
             </div>
 
-            <Button
-              type="submit"
-              disabled={saveMutation.isPending}
-              className="gap-1.5 rounded-sm text-xs font-semibold"
-            >
-              <SaveIcon className="size-3.5" />
-              {saveMutation.isPending
-                ? "Menyimpan..."
-                : activeId
-                  ? "Perbarui Skenario"
-                  : "Simpan Skenario"}
-            </Button>
+            <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
+              {/* Pengganti tinggi label agar tombol sejajar kotak isian di lg. */}
+              <span
+                aria-hidden="true"
+                className="hidden text-sm leading-none select-none lg:block"
+              >
+                &nbsp;
+              </span>
+              <Button
+                type="submit"
+                disabled={saveMutation.isPending}
+                className="h-10 gap-1.5 rounded-sm text-sm font-semibold"
+              >
+                <SaveIcon className="size-3.5" />
+                {saveMutation.isPending
+                  ? "Menyimpan..."
+                  : activeId
+                    ? "Perbarui Skenario"
+                    : "Simpan Skenario"}
+              </Button>
+            </div>
           </div>
 
           {/* Interactive Live Sliders */}
           <div className="bg-muted/40 grid gap-5 rounded-xl p-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium">Geser Nominal Target</span>
-                <span className="font-semibold text-emerald-700 tabular-nums">
-                  {formatRupiah(parsedAmountNum)}
-                </span>
-              </div>
+              {/* KD-5: nilai tidak diulang di atas slider; angkanya ada di kotak isian. */}
+              <span className="text-sm font-medium">Geser nominal target</span>
               <input
                 type="range"
                 aria-label="Slider nominal target"
-                min={100_000}
-                max={20_000_000}
-                step={50_000}
-                value={Math.min(20_000_000, Math.max(100_000, parsedAmountNum))}
+                min={SIM_AMOUNT_SLIDER_MIN}
+                max={SIM_AMOUNT_SLIDER_MAX}
+                step={SIM_AMOUNT_SLIDER_STEP}
+                value={sliderPosition(
+                  parsedAmountNum,
+                  SIM_AMOUNT_SLIDER_MIN,
+                  SIM_AMOUNT_SLIDER_MAX,
+                )}
                 onChange={(e) => setTargetAmount(e.target.value)}
                 className="accent-primary h-2 w-full cursor-pointer rounded-lg"
               />
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium">Geser Durasi Target</span>
-                <span className="font-semibold text-emerald-700 tabular-nums">
-                  {parsedDaysNum} hari
-                </span>
-              </div>
+              <span className="text-sm font-medium">Geser durasi target</span>
               <input
                 type="range"
                 aria-label="Slider target durasi"
-                min={7}
-                max={365}
+                min={SIM_DAYS_SLIDER_MIN}
+                max={SIM_DAYS_SLIDER_MAX}
                 step={1}
-                value={Math.min(365, Math.max(7, parsedDaysNum))}
+                value={sliderPosition(
+                  parsedDaysNum,
+                  SIM_DAYS_SLIDER_MIN,
+                  SIM_DAYS_SLIDER_MAX,
+                )}
                 onChange={(e) => setTargetDays(e.target.value)}
                 className="accent-primary h-2 w-full cursor-pointer rounded-lg"
               />
@@ -561,7 +601,7 @@ export function ReverseSimulatorClient({
 
         {/* Quick Chips Durasi */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">
+          <span className="text-muted-foreground text-sm">
             Uji durasi cepat:
           </span>
           {QUICK_DAYS.map((d) => (
@@ -570,7 +610,7 @@ export function ReverseSimulatorClient({
               type="button"
               onClick={() => setTargetDays(String(d))}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition",
+                "min-h-11 cursor-pointer rounded-full border px-3 py-1 text-sm font-medium transition sm:min-h-0",
                 targetDays === String(d)
                   ? "bg-primary text-primary-foreground border-primary"
                   : "border-border hover:bg-muted",
@@ -582,12 +622,12 @@ export function ReverseSimulatorClient({
         </div>
       </section>
 
-      {liveResult && needsCashflowCaution(healthStatus) ? (
-        <Banner message={CAUTION_TEXT} />
+      {liveResult && feasibilityNote(healthStatus, liveResult.verdict) ? (
+        <Banner message={feasibilityNote(healthStatus, liveResult.verdict)!} />
       ) : null}
 
       {liveResult ? (
-        <div className="zenith-enter grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+        <div className="zenith-enter grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           {/* Kiri: Diagnosis Kelayakan. Tanpa justify-between dan tanpa
               stretch grid, agar jarak antarblok tetap saat kolom kanan
               memanjang (kartu Opsi Solusi pada Tidak Realistis, K18). */}
@@ -598,7 +638,7 @@ export function ReverseSimulatorClient({
               </div>
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold",
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold",
                   VERDICT_META[liveResult.verdict].pillClass,
                 )}
               >
@@ -621,61 +661,60 @@ export function ReverseSimulatorClient({
                     }.`
                   : VERDICT_META[liveResult.verdict].headline}
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-muted-foreground text-sm">
                 {VERDICT_META[liveResult.verdict].sub}
               </p>
             </div>
 
             {/* Mini KPI */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="bg-muted/50 rounded-lg p-3.5">
-                <p className="text-muted-foreground text-[11px]">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="bg-muted/50 min-w-0 rounded-lg p-3.5">
+                <p className="text-muted-foreground text-sm">
                   Sisa dana dibutuhkan
                 </p>
-                <p className="mt-1 text-base font-bold tabular-nums">
+                <p className="mt-1 text-base font-bold [overflow-wrap:anywhere] tabular-nums">
                   {formatRupiah(liveResult.need)}
                 </p>
               </div>
-              <div className="bg-muted/50 rounded-lg p-3.5">
-                <p className="text-muted-foreground text-[11px]">
+              <div className="bg-muted/50 min-w-0 rounded-lg p-3.5">
+                <p className="text-muted-foreground text-sm">
                   Tabungan harian wajib
                 </p>
-                <p className="mt-1 text-base font-bold tabular-nums">
+                <p className="mt-1 text-base font-bold [overflow-wrap:anywhere] tabular-nums">
                   {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
                 </p>
               </div>
-              <div className="bg-muted/50 rounded-lg p-3.5">
-                <p className="text-muted-foreground text-[11px]">
+              <div className="bg-muted/50 min-w-0 rounded-lg p-3.5">
+                <p className="text-muted-foreground text-sm">
                   Sisihan saat ini
                 </p>
-                <p className="mt-1 text-base font-bold tabular-nums">
+                <p className="mt-1 text-base font-bold [overflow-wrap:anywhere] tabular-nums">
                   {formatDailySaving(liveResult.currentDailySaving)}
                 </p>
               </div>
-              <div className="bg-muted/50 rounded-lg p-3.5">
-                <p className="text-muted-foreground text-[11px]">
-                  Selisih harian
-                </p>
-                <p className="mt-1 text-base font-bold tabular-nums">
+              <div className="bg-muted/50 min-w-0 rounded-lg p-3.5">
+                <p className="text-muted-foreground text-sm">Selisih harian</p>
+                <p className="mt-1 text-base font-bold [overflow-wrap:anywhere] tabular-nums">
                   {formatRupiah(Math.ceil(liveResult.dailyGap))}
                 </p>
               </div>
             </div>
 
             {/* Catatan Simulasi */}
-            <div className="rounded-lg border border-emerald-200/70 bg-emerald-50/70 p-4 text-xs">
-              <p className="flex items-center gap-1.5 font-semibold text-emerald-800">
+            <div className="border-status-sehat/20 bg-status-sehat-soft rounded-lg border p-4 text-sm">
+              <p className="text-status-sehat flex items-center gap-1.5 font-semibold">
                 <NotebookPenIcon aria-hidden="true" className="size-3.5" />
                 Catatan Simulasi
               </p>
               {liveResult.verdict === "TIDAK_REALISTIS" ? (
                 // K20: jangan menyuruh menyisihkan nominal di luar kemampuan.
                 <p className="text-foreground mt-1 leading-relaxed">
-                  Target <strong>{title.trim() || "Anda"}</strong> belum
-                  terjangkau dalam {parsedDaysNum} hari, bahkan dengan
-                  pemangkasan maksimal. Pilih Opsi A untuk memperpanjang durasi
-                  atau Opsi B untuk menambah pemasukan pada bagian Opsi Solusi
-                  Konkret.
+                  Target{" "}
+                  {title.trim() ? <strong>{title.trim()}</strong> : "Anda"}{" "}
+                  belum terjangkau dalam <strong>{parsedDaysNum} hari</strong>,
+                  bahkan dengan pemangkasan maksimal. Pilih Opsi A untuk
+                  memperpanjang durasi atau Opsi B untuk menambah pemasukan pada
+                  bagian Opsi Solusi Konkret.
                 </p>
               ) : (
                 <p className="text-foreground mt-1 leading-relaxed">
@@ -683,9 +722,10 @@ export function ReverseSimulatorClient({
                   <strong>
                     {formatRupiah(Math.ceil(liveResult.requiredDailySaving))}
                   </strong>{" "}
-                  setiap hari selama {parsedDaysNum} hari agar target{" "}
-                  <strong>{title.trim() || "Anda"}</strong> tercapai tepat
-                  waktu.
+                  setiap hari selama <strong>{parsedDaysNum} hari</strong> agar
+                  target{" "}
+                  {title.trim() ? <strong>{title.trim()}</strong> : "Anda"}{" "}
+                  tercapai tepat waktu.
                 </p>
               )}
             </div>
@@ -698,77 +738,98 @@ export function ReverseSimulatorClient({
                 <h2 className="text-base font-semibold">
                   Resep Penyesuaian Pengeluaran
                 </h2>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-sm">
                   Prioritaskan yang fleksibel. Lindungi yang esensial.
                 </p>
               </div>
 
-              <div className="divide-border space-y-2 divide-y">
-                <ProgressRow
-                  step={1}
-                  label="Tersier"
-                  rangeNote={`Fleksibel 0 sampai ${MAX_TERSIER_CUT_PERCENT}%`}
-                  percent={liveResult.tersierCutPercent}
-                  cutLabel={`Pangkas ${liveResult.tersierCutPercent}%`}
-                  subNote={`Hemat ${formatRupiah(liveResult.tersierCutPerDay)}/hari`}
-                  barColor="bg-primary"
-                />
-                <ProgressRow
-                  step={2}
-                  label="Sekunder"
-                  rangeNote={`Fleksibel 0 sampai ${MAX_SEKUNDER_CUT_PERCENT}%`}
-                  percent={liveResult.sekunderCutPercent}
-                  cutLabel={`Pangkas ${liveResult.sekunderCutPercent}%`}
-                  subNote={
-                    liveResult.sekunderCutPercent > 0
-                      ? `Hemat ${formatRupiah(liveResult.sekunderCutPerDay)}/hari`
-                      : "Tidak perlu dipangkas pada skenario ini"
-                  }
-                  barColor="bg-amber-500"
-                />
-                <ProgressRow
-                  step={3}
-                  label="Primer"
-                  rangeNote="Terkunci"
-                  percent={0}
-                  cutLabel="0%"
-                  subNote="Kebutuhan pokok tidak pernah dipangkas"
-                  locked
-                  barColor="bg-emerald-500"
-                />
-              </div>
+              {liveResult.verdict !== "TIDAK_REALISTIS" &&
+              liveResult.tersierCutPercent === 0 &&
+              liveResult.sekunderCutPercent === 0 ? (
+                // KD-10: tanpa pemangkasan, tiga batang nol diganti satu kalimat.
+                <p className="bg-status-sehat-soft text-status-sehat flex items-start gap-2 rounded-lg p-4 text-sm font-medium">
+                  <CheckCircle2Icon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0"
+                  />
+                  Tidak perlu memangkas kategori apa pun untuk target ini.
+                </p>
+              ) : (
+                <div className="divide-border space-y-2 divide-y">
+                  <ProgressRow
+                    step={1}
+                    label="Tersier"
+                    rangeNote={`Fleksibel 0 sampai ${MAX_TERSIER_CUT_PERCENT}%`}
+                    percent={liveResult.tersierCutPercent}
+                    cutLabel={`Pangkas ${liveResult.tersierCutPercent}%`}
+                    subNote={`Hemat ${formatRupiah(liveResult.tersierCutPerDay)}/hari`}
+                    barColor={TIER_BG.TERSIER}
+                  />
+                  <ProgressRow
+                    step={2}
+                    label="Sekunder"
+                    rangeNote={`Fleksibel 0 sampai ${MAX_SEKUNDER_CUT_PERCENT}%`}
+                    percent={liveResult.sekunderCutPercent}
+                    cutLabel={`Pangkas ${liveResult.sekunderCutPercent}%`}
+                    subNote={
+                      liveResult.sekunderCutPercent > 0
+                        ? `Hemat ${formatRupiah(liveResult.sekunderCutPerDay)}/hari`
+                        : "Tidak perlu dipangkas pada skenario ini"
+                    }
+                    barColor={TIER_BG.SEKUNDER}
+                  />
+                  <ProgressRow
+                    step={3}
+                    label="Primer"
+                    rangeNote="Terkunci"
+                    percent={0}
+                    cutLabel="0%"
+                    subNote="Kebutuhan pokok tidak pernah dipangkas"
+                    locked
+                    barColor={TIER_BG.PRIMER}
+                  />
+                </div>
+              )}
 
-              <p className="bg-muted/50 text-muted-foreground rounded-lg p-3 text-[11px]">
+              <p className="bg-muted/50 text-muted-foreground rounded-lg p-3 text-sm">
                 Nominal harian dibulatkan ke atas agar target tercapai.
               </p>
             </section>
 
             {liveResult.verdict === "TIDAK_REALISTIS" ? (
               <section className="bg-card border-border flex flex-col gap-3 rounded-xl border p-5 shadow-2xs">
-                <h3 className="text-sm font-semibold">Opsi Solusi Konkret</h3>
-                <div className="bg-muted/50 rounded-lg p-3.5 text-xs">
-                  <p className="font-semibold text-emerald-700">
-                    Opsi A · Perpanjang Durasi
-                  </p>
-                  <p className="mt-1">
-                    {liveResult.minExtendedDays
-                      ? `Perpanjang target minimal menjadi ${liveResult.minExtendedDays} hari dengan penghematan maksimal.`
-                      : "Arus kas masih defisit meski sudah hemat maksimal."}
-                  </p>
-                </div>
-                <div className="bg-muted/50 rounded-lg p-3.5 text-xs">
-                  <p className="font-semibold text-emerald-700">
-                    Opsi B · Tambahan Pemasukan
-                  </p>
-                  <p className="mt-1">
-                    Tambah{" "}
-                    <strong>
-                      {formatRupiah(liveResult.extraIncomePerDay)}/hari
-                    </strong>{" "}
-                    (total{" "}
-                    <strong>{formatRupiah(liveResult.extraIncomeTotal)}</strong>
-                    ).
-                  </p>
+                <h3 className="text-base font-semibold">Opsi solusi konkret</h3>
+                {/* Rancangan 16: Opsi A dan B berdampingan, angka utama 20px. */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="bg-muted/50 flex min-w-0 flex-col gap-1 rounded-lg p-4 text-sm">
+                    <p className="text-status-sehat font-semibold">
+                      Opsi A · Perpanjang durasi
+                    </p>
+                    {liveResult.minExtendedDays ? (
+                      <>
+                        <p className="text-xl font-semibold [overflow-wrap:anywhere] tabular-nums">
+                          {liveResult.minExtendedDays} hari
+                        </p>
+                        <p className="text-muted-foreground">
+                          Durasi minimal dengan penghematan maksimal.
+                        </p>
+                      </>
+                    ) : (
+                      <p>Arus kas masih defisit meski sudah hemat maksimal.</p>
+                    )}
+                  </div>
+                  <div className="bg-muted/50 flex min-w-0 flex-col gap-1 rounded-lg p-4 text-sm">
+                    <p className="text-status-sehat font-semibold">
+                      Opsi B · Tambahan pemasukan
+                    </p>
+                    <p className="text-xl font-semibold [overflow-wrap:anywhere] tabular-nums">
+                      {formatRupiah(liveResult.extraIncomePerDay)} per hari
+                    </p>
+                    <p className="text-muted-foreground">
+                      Total {formatRupiah(liveResult.extraIncomeTotal)} selama
+                      durasi target.
+                    </p>
+                  </div>
                 </div>
               </section>
             ) : null}
@@ -777,7 +838,7 @@ export function ReverseSimulatorClient({
       ) : null}
 
       {liveResult ? (
-        <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-xs">
+        <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
           {simulationNotes(scenarioType).map((note) => (
             <li key={note}>{note}</li>
           ))}

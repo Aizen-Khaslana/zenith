@@ -30,7 +30,7 @@ export function AllocationBars({
   if (total === 0) {
     return (
       <p className={cn("text-muted-foreground text-sm", className)}>
-        Belum ada pengeluaran pada dataset ini
+        Belum ada pengeluaran pada direktori ini
       </p>
     );
   }
@@ -41,7 +41,7 @@ export function AllocationBars({
         return (
           <li
             key={tier}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-sm sm:grid-cols-[6rem_minmax(0,1fr)_7rem_3.5rem]"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-sm sm:grid-cols-[minmax(4.5rem,6rem)_minmax(0,1fr)_auto_auto]"
           >
             <span className="flex items-center gap-2">
               <span

@@ -10,6 +10,7 @@ import { api } from "@/trpc/react";
 
 import { useAiConsent } from "./ai-consent";
 import { NarrativeSourceBadge, narrativeStatusText } from "./narrative-parts";
+import { NarrativeText } from "./narrative-text";
 
 type TabScope = "ANALISIS" | "RUNWAY";
 
@@ -21,15 +22,21 @@ const TITLES: Record<TabScope, string> = {
 function AnalisisContent({ content }: { content: AnalisisOutput }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-base/7">{content.ringkasan}</p>
+      <p className="text-base/7">
+        <NarrativeText text={content.ringkasan} />
+      </p>
       <div className="grid gap-3 md:grid-cols-2">
         {content.temuan.map((t, i) => (
           <div
             key={i}
             className="bg-muted/60 flex flex-col gap-1 rounded-lg p-4"
           >
-            <h3 className="text-sm font-semibold">{t.judul}</h3>
-            <p className="text-muted-foreground text-sm">{t.detail}</p>
+            <h3 className="text-sm font-semibold">
+              <NarrativeText text={t.judul} />
+            </h3>
+            <p className="text-muted-foreground text-sm">
+              <NarrativeText text={t.detail} />
+            </p>
           </div>
         ))}
       </div>
@@ -37,7 +44,9 @@ function AnalisisContent({ content }: { content: AnalisisOutput }) {
         <h3 className="text-sm font-semibold">Rekomendasi</h3>
         <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
           {content.rekomendasi.map((r, i) => (
-            <li key={i}>{r.aksi}</li>
+            <li key={i}>
+              <NarrativeText text={r.aksi} />
+            </li>
           ))}
         </ul>
       </div>
@@ -54,15 +63,21 @@ function RunwayContent({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-base/7">{content.ringkasan}</p>
+      <p className="text-base/7">
+        <NarrativeText text={content.ringkasan} />
+      </p>
       {riskExplanation ? (
-        <p className="text-muted-foreground text-sm">{riskExplanation}</p>
+        <p className="text-muted-foreground text-sm">
+          <NarrativeText text={riskExplanation} />
+        </p>
       ) : null}
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">Langkah menjaga saldo</h3>
         <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
           {content.langkah.map((l, i) => (
-            <li key={i}>{l.aksi}</li>
+            <li key={i}>
+              <NarrativeText text={l.aksi} />
+            </li>
           ))}
         </ol>
       </div>
@@ -158,24 +173,24 @@ export function ScopeNarrativeSection<S extends TabScope>({
           <NarrativeSourceBadge source={view.source} />
           {aside}
         </div>
-        <Button
-          type="button"
-          onClick={onClick}
-          disabled={done || pending || unavailable || cooling}
-          className="min-h-11 gap-2 sm:min-h-9"
-        >
-          {pending ? (
-            <LoaderCircleIcon
-              aria-hidden="true"
-              className="size-4 animate-spin"
-            />
-          ) : null}
-          {done
-            ? "Analisis sudah dibuat"
-            : pending
-              ? "Membuat analisis"
-              : "Generate analisis"}
-        </Button>
+        {/* K29 (revisi): setelah dibuat, tombol disembunyikan tanpa teks
+            pengganti. Muncul lagi saat hash berbeda (status bukan DONE). */}
+        {done ? null : (
+          <Button
+            type="button"
+            onClick={onClick}
+            disabled={pending || unavailable || cooling}
+            className="min-h-11 gap-2 sm:min-h-9"
+          >
+            {pending ? (
+              <LoaderCircleIcon
+                aria-hidden="true"
+                className="size-4 animate-spin"
+              />
+            ) : null}
+            {pending ? "Membuat analisis" : "Generate analisis"}
+          </Button>
+        )}
       </div>
 
       {scope === "ANALISIS" ? (

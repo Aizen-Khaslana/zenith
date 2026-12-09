@@ -36,3 +36,16 @@ export function formatRupiahCompact(value: number): string {
   }
   return `${sign}Rp${Math.round(abs)}`;
 }
+
+/**
+ * Label sumbu Y tanpa pembulatan menyesatkan (KD-21): desimal secukupnya agar
+ * nilai titik sumbu tampil persis, contoh Rp2,25jt, Rp1,5jt, dan Rp500rb.
+ */
+export function formatRupiahAxis(value: number): string {
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+  const unit = abs >= MILLION ? MILLION : abs >= THOUSAND ? THOUSAND : 1;
+  const suffix = unit === MILLION ? "jt" : unit === THOUSAND ? "rb" : "";
+  const exact = (abs / unit).toFixed(6).replace(/\.?0+$/, "").replace(".", ",");
+  return `${sign}Rp${exact}${suffix}`;
+}

@@ -16,6 +16,8 @@ type ExpenseTrendCardProps = {
   >;
   dailyExpenses: TrendSeriesInput["dailyExpenses"];
   title?: string;
+  /** Batas aman harian untuk garis acuan (Rancangan 11). */
+  safeDailyLimit?: number | null;
   /** Isi tambahan di bawah grafik, misalnya catatan W-04. */
   children?: React.ReactNode;
   className?: string;
@@ -29,6 +31,7 @@ export function ExpenseTrendCard({
   analytics,
   dailyExpenses,
   title = "Tren pengeluaran harian",
+  safeDailyLimit = null,
   children,
   className,
 }: ExpenseTrendCardProps) {
@@ -60,6 +63,7 @@ export function ExpenseTrendCard({
               ? null
               : analytics.depletionDate
           }
+          safeDailyLimit={safeDailyLimit}
         />
       )}
       {children}

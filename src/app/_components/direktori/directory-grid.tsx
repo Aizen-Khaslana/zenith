@@ -135,7 +135,7 @@ export function DirectoryGrid({
 
   const deleteMutation = api.directory.delete.useMutation({
     onSuccess: () => {
-      toast.success("Dataset berhasil dihapus.");
+      toast.success("Direktori berhasil dihapus.");
       setDeleteTarget(null);
       router.refresh();
     },
@@ -146,14 +146,15 @@ export function DirectoryGrid({
     <div className="flex flex-col gap-5">
       {/* Bar Pencarian, Filter Status, & Urutkan */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64 sm:w-72">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <div className="relative w-full sm:w-72">
             <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama dataset..."
-              className="bg-card pl-9 text-xs"
+              aria-label="Cari nama direktori"
+              placeholder="Cari nama direktori"
+              className="bg-card h-10 pl-9"
             />
           </div>
           <SelectMenu<"ALL" | HealthStatus>
@@ -169,13 +170,13 @@ export function DirectoryGrid({
                 label: healthStatusBadgeLabel(st),
               })),
             ]}
-            className="bg-card border-border border"
+            className="bg-card border-border h-10 border"
           />
         </div>
 
         <SelectMenu<SortMode>
           variant="inline"
-          aria-label="Urutkan dataset"
+          aria-label="Urutkan direktori"
           menuLabel="Urutkan"
           value={sortBy}
           onValueChange={setSortBy}
@@ -184,15 +185,17 @@ export function DirectoryGrid({
             { value: "name", label: "Nama (A sampai Z)" },
             { value: "balance", label: "Saldo terbesar" },
           ]}
-          className="bg-card border-border border"
+          className="bg-card border-border h-10 border"
         />
       </div>
 
       {/* Subheader */}
-      <div className="flex items-center justify-between text-xs">
-        <h2 className="text-foreground text-sm font-semibold">Dataset Anda</h2>
+      <div className="flex items-center justify-between text-sm">
+        <h2 className="text-foreground text-base font-semibold">
+          Direktori Anda
+        </h2>
         <span className="text-muted-foreground">
-          {filtered.length} dataset tersimpan
+          {filtered.length} direktori
         </span>
       </div>
 
@@ -200,9 +203,9 @@ export function DirectoryGrid({
       {filtered.length === 0 ? (
         <div className="bg-card border-border flex flex-col items-center gap-3 rounded-xl border px-6 py-12 text-center">
           <p className="text-sm font-semibold">
-            Tidak ada dataset yang cocok dengan filter Anda
+            Tidak ada direktori yang cocok dengan filter Anda
           </p>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-sm">
             Coba ubah kata kunci pencarian atau reset filter status.
           </p>
           <Button
@@ -218,7 +221,7 @@ export function DirectoryGrid({
           </Button>
         </div>
       ) : (
-        <div className="zenith-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="zenith-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((item) => {
             const themeKey: CardTheme = item.batch?.cardTheme ?? "daily";
             const preset = CARD_THEME_PRESETS[themeKey];
@@ -253,48 +256,45 @@ export function DirectoryGrid({
                       <circle cx="70" cy="70" r="45" />
                       <circle cx="30" cy="95" r="22" />
                     </svg>
-                    <span
+                    {/* KD-7: tema cukup tampil lewat warna latar dan ikon;
+                        label "Tema kartu" dan deskripsinya dihapus. */}
+                    <div
                       className={cn(
-                        "relative text-[10px] font-bold tracking-wider uppercase",
-                        preset.accentClass,
+                        "relative flex size-11 items-center justify-center rounded-xl shadow-2xs transition-transform duration-200 group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+                        preset.iconBgClass,
                       )}
                     >
-                      Tema Kartu
-                    </span>
-                    <div className="relative mt-1 flex items-center gap-3">
-                      <div
-                        className={cn(
-                          "flex size-11 items-center justify-center rounded-xl shadow-2xs transition-transform duration-200 group-hover:scale-110",
-                          preset.iconBgClass,
-                        )}
-                      >
-                        <CardThemeIcon theme={themeKey} className="size-5" />
-                      </div>
-                      <div>
-                        <span
-                          className={cn(
-                            "block text-xs font-semibold",
-                            preset.accentClass,
-                          )}
-                        >
-                          {preset.label.split("/")[0]?.trim()}
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {preset.subtitle}
-                        </span>
-                      </div>
+                      <CardThemeIcon theme={themeKey} className="size-5" />
+                      <span className="sr-only">
+                        Tema {preset.label.split("/")[0]?.trim()}
+                      </span>
                     </div>
                   </div>
 
                   {/* Badan Kartu Putih */}
                   <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                     <div className="space-y-2">
-                      <div>
-                        <h3 className="text-foreground text-base font-semibold break-words">
-                          {item.name}
-                        </h3>
+                      <div className="flex flex-col gap-1">
+                        {/* KD-7: lencana status di samping nama. */}
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <h3 className="text-foreground min-w-0 text-base font-semibold break-words">
+                            {item.name}
+                          </h3>
+                          {item.analytics ? (
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              <StatusBadge
+                                status={item.analytics.healthStatus}
+                              />
+                              {item.analytics.isSaldoSekarat ? (
+                                <SaldoSekaratBadge
+                                  reason={item.analytics.sekaratReason}
+                                />
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
                         {item.batch ? (
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-muted-foreground text-sm">
                             {formatDateRange(
                               item.batch.periodStart,
                               item.batch.periodEnd,
@@ -302,35 +302,25 @@ export function DirectoryGrid({
                             · {item.batch.rowCount} transaksi
                           </p>
                         ) : (
-                          <p className="text-muted-foreground text-xs">
-                            Belum ada data · Klik untuk isi di Sheets
+                          <p className="text-muted-foreground text-sm">
+                            Belum ada data transaksi · Klik untuk mengisi
                           </p>
                         )}
                       </div>
-                      {item.analytics ? (
-                        <div className="flex flex-col items-end gap-1.5">
-                          <StatusBadge status={item.analytics.healthStatus} />
-                          {item.analytics.isSaldoSekarat ? (
-                            <SaldoSekaratBadge
-                              reason={item.analytics.sekaratReason}
-                            />
-                          ) : null}
-                        </div>
-                      ) : null}
                     </div>
 
                     <div className="space-y-1">
                       {item.analytics ? (
                         <>
-                          <span className="text-muted-foreground text-[11px]">
+                          <span className="text-muted-foreground text-sm">
                             Saldo saat ini
                           </span>
-                          <p className="text-xl font-bold tracking-tight">
+                          <p className="text-2xl font-bold tracking-tight tabular-nums">
                             <Rupiah value={item.analytics.currentBalance} />
                           </p>
                         </>
                       ) : null}
-                      <p className="text-muted-foreground text-[11px]">
+                      <p className="text-muted-foreground text-sm">
                         Diperbarui{" "}
                         {formatShortDate(item.updatedAtIso.slice(0, 10))}
                       </p>
@@ -348,7 +338,7 @@ export function DirectoryGrid({
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Menu ${item.name}`}
-                          className="size-8 rounded-md bg-white/80 hover:bg-white"
+                          className="bg-card/80 hover:bg-card size-11 rounded-md sm:size-8"
                         />
                       }
                     >
@@ -375,7 +365,7 @@ export function DirectoryGrid({
                         }
                       >
                         <SheetIcon />
-                        Buka di Sheets
+                        Edit data transaksi
                       </DropdownMenuItem>
                       {item.batch ? (
                         <DropdownMenuItem
@@ -404,7 +394,7 @@ export function DirectoryGrid({
                         }
                       >
                         <Trash2Icon />
-                        Hapus Dataset
+                        Hapus direktori
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -415,8 +405,8 @@ export function DirectoryGrid({
         </div>
       )}
 
-      <p className="text-muted-foreground text-xs">
-        Hanya Anda yang dapat mengakses dataset ini.
+      <p className="text-muted-foreground text-sm">
+        Hanya Anda yang dapat mengakses direktori ini.
       </p>
 
       {/* Dialog Ubah Nama */}
@@ -428,7 +418,7 @@ export function DirectoryGrid({
           <DialogHeader>
             <DialogTitle>Ubah Nama Direktori</DialogTitle>
             <DialogDescription>
-              Masukkan nama baru untuk direktori dataset ini.
+              Masukkan nama baru untuk direktori ini.
             </DialogDescription>
           </DialogHeader>
           <Input
@@ -516,17 +506,18 @@ export function DirectoryGrid({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Hapus Dataset */}
+      {/* Dialog Hapus Direktori */}
       <Dialog
         open={deleteTarget !== null}
         onOpenChange={(o) => !o && setDeleteTarget(null)}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Hapus Dataset?</DialogTitle>
+            <DialogTitle>Hapus direktori?</DialogTitle>
             <DialogDescription>
               Direktori <strong>{deleteTarget?.name}</strong> beserta seluruh
-              transaksi, hasil analisis, dan simulasinya akan dihapus permanen.
+              data transaksi, hasil analisis, dan simulasinya akan dihapus
+              permanen.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

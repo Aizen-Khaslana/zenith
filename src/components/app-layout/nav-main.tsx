@@ -56,7 +56,7 @@ function MainItem({ item, active }: { item: NavItem; active: boolean }) {
         isActive={active}
         tooltip={
           item.locked
-            ? `${item.title} (unggah dataset dulu di Direktori data)`
+            ? `${item.title} (isi data transaksi dulu di Direktori data)`
             : item.title
         }
         render={<Link href={item.href} onClick={close} />}

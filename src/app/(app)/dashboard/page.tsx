@@ -54,12 +54,12 @@ export default async function DashboardPage({
           </div>
           <div className="max-w-md space-y-1.5">
             <h2 className="text-lg font-semibold">
-              Dashboard belum memiliki dataset aktif
+              Dashboard belum memiliki direktori berisi data
             </h2>
             <p className="text-muted-foreground text-sm">
-              Buat direktori dan masukkan data transaksi melalui Sheets atau
-              unggah berkas CSV/Excel untuk membuka diagnosis arus kas, runway,
-              dan prediksi.
+              Buat direktori, lalu isi data transaksi secara manual atau unggah
+              berkas CSV/Excel untuk membuka diagnosis arus kas, runway, dan
+              prediksi.
             </p>
           </div>
           <Button

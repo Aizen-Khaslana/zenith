@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { buildRunwayTimeline } from "../runway-timeline";
+import {
+  buildRunwayTimeline,
+  canAlignTimelineLabels,
+  timelineLabelAlign,
+} from "../runway-timeline";
 
 // Garis waktu desain 05: akhir data, prediksi regresi, dan durasi runway.
 // Posisi sebanding jumlah hari setelah D_max.
@@ -67,5 +71,26 @@ describe("buildRunwayTimeline", () => {
         }),
       ).toEqual([]);
     }
+  });
+});
+
+describe("perataan label garis waktu (KD-9)", () => {
+  test("label sejajar titik bila jarak antartitik cukup", () => {
+    expect(
+      canAlignTimelineLabels([{ percent: 0 }, { percent: 50 }, { percent: 100 }], 30),
+    ).toBe(true);
+  });
+
+  test("titik terlalu rapat kembali ke daftar", () => {
+    expect(
+      canAlignTimelineLabels([{ percent: 0 }, { percent: 90 }, { percent: 100 }], 30),
+    ).toBe(false);
+    expect(canAlignTimelineLabels([{ percent: 0 }], 30)).toBe(false);
+  });
+
+  test("ujung kiri rata kiri, ujung kanan rata kanan, tengah di tengah", () => {
+    expect(timelineLabelAlign(0)).toBe("start");
+    expect(timelineLabelAlign(42)).toBe("center");
+    expect(timelineLabelAlign(100)).toBe("end");
   });
 });

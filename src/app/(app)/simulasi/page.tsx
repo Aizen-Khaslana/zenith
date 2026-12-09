@@ -52,10 +52,10 @@ export default async function SimulasiPage({
           </div>
           <div className="max-w-md space-y-1.5">
             <h2 className="text-lg font-semibold">
-              Simulasi membutuhkan dataset aktif
+              Simulasi membutuhkan direktori berisi data
             </h2>
             <p className="text-muted-foreground text-sm">
-              Unggah atau isi transaksi di Direktori data terlebih dahulu agar
+              Isi atau unggah data transaksi di Direktori data terlebih dahulu agar
               sistem dapat menghitung resep penghematan secara akurat.
             </p>
           </div>

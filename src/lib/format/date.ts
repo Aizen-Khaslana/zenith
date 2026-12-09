@@ -39,6 +39,16 @@ const SHORT_MONTH_NAMES = [
   "Des",
 ] as const;
 
+/** Bulan rekap "2026-11" menjadi "November 2026" (KD-11). */
+export function formatMonthYear(value: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(value);
+  const month = match ? Number(match[2]) : 0;
+  if (!match || month < 1 || month > 12) {
+    throw new RangeError(`Bulan harus YYYY-MM: ${value}`);
+  }
+  return `${MONTH_NAMES[month - 1]} ${match[1]}`;
+}
+
 /** Label sumbu grafik, contoh "1 Nov". */
 export function formatShortDate(value: string): string {
   const { month, day } = parseIsoDate(value);

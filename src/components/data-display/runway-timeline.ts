@@ -62,3 +62,27 @@ export function buildRunwayTimeline({
       percent: (m.offsetDays / max) * PERCENT,
     }));
 }
+
+/**
+ * Label boleh diletakkan tepat di bawah titiknya (KD-9) bila jarak antartitik
+ * berurutan cukup lebar. Bila tidak, tampilan kembali ke susunan daftar.
+ */
+export function canAlignTimelineLabels(
+  markers: readonly Pick<TimelineMarker, "percent">[],
+  minGapPercent: number,
+): boolean {
+  if (markers.length < 2) return false;
+  for (let i = 1; i < markers.length; i++) {
+    if (markers[i]!.percent - markers[i - 1]!.percent < minGapPercent) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Perataan label: titik di 0% rata kiri, di 100% rata kanan, lainnya tengah. */
+export function timelineLabelAlign(percent: number): "start" | "center" | "end" {
+  if (percent <= 0) return "start";
+  if (percent >= PERCENT) return "end";
+  return "center";
+}

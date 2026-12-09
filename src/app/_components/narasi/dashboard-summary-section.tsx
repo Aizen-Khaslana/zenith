@@ -17,6 +17,7 @@ import { api } from "@/trpc/react";
 
 import { useAiConsent } from "./ai-consent";
 import { NarrativeSourceBadge, narrativeStatusText } from "./narrative-parts";
+import { NarrativeText } from "./narrative-text";
 
 // Ikon dipilih menurut isi poin: dompet untuk nominal, jam pasir untuk umur
 // saldo, segitiga untuk peringatan, grafik naik untuk tren, celengan untuk hemat.
@@ -63,10 +64,7 @@ export function DashboardSummarySection({
   };
 
   const run = useCallback(() => {
-    ensure.mutate(
-      { directoryId },
-      { onSuccess: (next) => setView(next) },
-    );
+    ensure.mutate({ directoryId }, { onSuccess: (next) => setView(next) });
   }, [directoryId, ensure]);
 
   // Ref mencegah panggilan ganda saat React Strict Mode menjalankan efek dua kali.
@@ -97,28 +95,33 @@ export function DashboardSummarySection({
         <NarrativeSourceBadge source={view.source} />
       </div>
 
-      <p className="text-foreground text-xl/7 font-semibold text-balance">
-        {content.judul}
+      {/* Rancangan 6 (B2.1): judul 22px/28px. Judul terpanjang 80 karakter
+          kira-kira tiga baris di 1024px dan dua baris di 1280px ke atas. */}
+      <p className="text-foreground text-[22px]/7 font-semibold text-balance">
+        <NarrativeText text={content.judul} />
       </p>
 
-      <ul className="flex flex-col gap-2">
+      {/* B2.1 T3: poin tanpa kotak latar; ikon dan jarak tetap. */}
+      <ul className="flex flex-col gap-3">
         {content.poin.map((point, i) => {
           const Icon = POINT_ICONS[point.ikon];
           return (
             <li
               key={`${point.ikon}-${i}`}
-              className="bg-card/80 flex items-start gap-2.5 rounded-lg px-3 py-2 text-sm"
+              className="flex items-start gap-2.5 text-sm/6"
             >
               <Icon
                 aria-hidden="true"
                 className={cn(
-                  "mt-0.5 size-4 shrink-0",
+                  "mt-1 size-4 shrink-0",
                   point.ikon === "PERINGATAN"
                     ? "text-status-rawan"
                     : "text-brand-accent-strong",
                 )}
               />
-              <span>{point.teks}</span>
+              <span>
+                <NarrativeText text={point.teks} />
+              </span>
             </li>
           );
         })}
@@ -126,7 +129,7 @@ export function DashboardSummarySection({
 
       <p className="text-sm">
         <span className="font-semibold">Saran hari ini: </span>
-        {content.saran}
+        <NarrativeText text={content.saran} />
       </p>
 
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

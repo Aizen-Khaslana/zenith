@@ -13,9 +13,9 @@ import {
 } from "@/components/ui/dialog";
 import type { BoncosReport, MonthlyRecapItem } from "@/lib/engine/boncos";
 import type { SafeLimit } from "@/lib/engine/types";
-import { formatLongDate } from "@/lib/format/date";
+import { formatLongDate, formatMonthYear } from "@/lib/format/date";
 import { EXPENSE_TIER_LABELS } from "@/lib/format/labels";
-import { formatRupiah, formatRupiahCompact } from "@/lib/format/rupiah";
+import { formatRupiah } from "@/lib/format/rupiah";
 
 type MonthlyRecapTeaserProps = {
   latestMonth: MonthlyRecapItem | null;
@@ -34,6 +34,7 @@ export function MonthlyRecapTeaser({
   burnRate,
 }: MonthlyRecapTeaserProps) {
   const [open, setOpen] = useState(false);
+  const monthLabel = latestMonth ? formatMonthYear(latestMonth.month) : null;
 
   const reduciblePool =
     (latestMonth?.expenseTersier ?? 0) +
@@ -45,27 +46,29 @@ export function MonthlyRecapTeaser({
     <>
       <section className="bg-card border-border flex flex-wrap items-center justify-between gap-4 rounded-xl border px-6 py-5">
         <div className="flex flex-col gap-2.5">
-          <h2 className="text-sm font-semibold">
-            Rekapitulasi Bulan Ini
-            {latestMonth ? ` (${latestMonth.month})` : ""}
+          <h2 className="text-base font-semibold">
+            {monthLabel ? `Rekapitulasi ${monthLabel}` : "Rekapitulasi"}
           </h2>
-          <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium">
-            <span className="rounded-md bg-amber-50 px-3 py-1.5 text-amber-800">
-              Paling Boncos:{" "}
+          {/* KD-11: tiap chip menyebut ukuran dan cakupannya. Kategori
+              terbesar dihitung dari seluruh periode data, transaksi terkecil
+              dari bulan terakhir. */}
+          <div className="flex flex-wrap items-center gap-2.5 text-sm font-medium tabular-nums">
+            <span className="bg-status-rawan-soft text-status-rawan rounded-md px-3 py-1.5">
+              Kategori terboros seluruh periode:{" "}
               {boncos.topTier
-                ? `${EXPENSE_TIER_LABELS[boncos.topTier.tier]} ${formatRupiahCompact(boncos.topTier.total)}`
+                ? `${EXPENSE_TIER_LABELS[boncos.topTier.tier]} ${formatRupiah(boncos.topTier.total)}`
                 : "Belum ada"}
             </span>
-            <span className="rounded-md bg-emerald-50 px-3 py-1.5 text-emerald-800">
-              Paling Hemat:{" "}
+            <span className="bg-status-sehat-soft text-status-sehat rounded-md px-3 py-1.5">
+              Transaksi terkecil {monthLabel ?? "bulan terakhir"}:{" "}
               {latestMonth?.smallestExpense
-                ? `${EXPENSE_TIER_LABELS[latestMonth.smallestExpense.expenseTier]} ${formatRupiahCompact(latestMonth.smallestExpense.amount)}`
+                ? `${EXPENSE_TIER_LABELS[latestMonth.smallestExpense.expenseTier]} ${formatRupiah(latestMonth.smallestExpense.amount)}`
                 : "Belum ada"}
             </span>
             <span className="bg-muted text-foreground rounded-md px-3 py-1.5">
-              Batas Aman:{" "}
+              Batas aman:{" "}
               {safeLimit.dailyLimit !== null
-                ? `${formatRupiahCompact(safeLimit.dailyLimit)}/hari`
+                ? `${formatRupiah(safeLimit.dailyLimit)} per hari`
                 : "Tidak tersedia"}
             </span>
           </div>
@@ -76,7 +79,7 @@ export function MonthlyRecapTeaser({
           variant="outline"
           size="sm"
           onClick={() => setOpen(true)}
-          className="gap-1.5 rounded-sm text-xs font-semibold"
+          className="min-h-11 gap-1.5 rounded-sm text-sm font-semibold sm:min-h-8"
         >
           Bedah Detail
           <ArrowUpRightIcon className="size-3.5" />
@@ -87,8 +90,9 @@ export function MonthlyRecapTeaser({
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              Bedah Keuangan Bulan Ini
-              {latestMonth ? ` · ${latestMonth.month}` : ""}
+              {monthLabel
+                ? `Bedah Keuangan ${monthLabel}`
+                : "Bedah Keuangan"}
             </DialogTitle>
             <DialogDescription>
               Ringkasan 4 poin utama untuk mengendalikan arus kas bulan
@@ -98,18 +102,18 @@ export function MonthlyRecapTeaser({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="border-border rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">
-                1. Pengeluaran Terbesar
+              <p className="text-muted-foreground text-sm font-semibold">
+                1. Pengeluaran terbesar
               </p>
               {latestMonth?.largestExpense ? (
                 <div className="mt-2 flex flex-col gap-1">
                   <p className="text-sm font-semibold">
                     {latestMonth.largestExpense.label}
                   </p>
-                  <p className="text-lg font-bold text-red-600">
+                  <p className="text-status-kritis text-lg font-bold">
                     {formatRupiah(latestMonth.largestExpense.amount)}
                   </p>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-sm">
                     {formatLongDate(latestMonth.largestExpense.date)} ·{" "}
                     {
                       EXPENSE_TIER_LABELS[
@@ -126,8 +130,8 @@ export function MonthlyRecapTeaser({
             </div>
 
             <div className="border-border rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">
-                2. Pengeluaran Terkecil
+              <p className="text-muted-foreground text-sm font-semibold">
+                2. Pengeluaran terkecil
               </p>
               {latestMonth?.smallestExpense ? (
                 <div className="mt-2 flex flex-col gap-1">
@@ -137,7 +141,7 @@ export function MonthlyRecapTeaser({
                   <p className="text-lg font-bold">
                     {formatRupiah(latestMonth.smallestExpense.amount)}
                   </p>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-sm">
                     {formatLongDate(latestMonth.smallestExpense.date)} ·{" "}
                     {
                       EXPENSE_TIER_LABELS[
@@ -154,13 +158,13 @@ export function MonthlyRecapTeaser({
             </div>
 
             <div className="border-border rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">
-                3. Yang Bisa Dikurangi
+              <p className="text-muted-foreground text-sm font-semibold">
+                3. Yang bisa dikurangi
               </p>
-              <p className="mt-2 text-lg font-bold text-emerald-700">
+              <p className="text-status-sehat mt-2 text-lg font-bold">
                 {formatRupiah(reduciblePool)}
               </p>
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="text-muted-foreground mt-1 text-sm">
                 Potensi penghematan dari pos Tersier (100%) &amp; Sekunder
                 (50%). Berpotensi menambah runway sekitar{" "}
                 <strong>{extraRunwayDays} hari</strong>.
@@ -168,11 +172,11 @@ export function MonthlyRecapTeaser({
             </div>
 
             <div className="border-border rounded-lg border p-4">
-              <p className="text-muted-foreground text-xs font-semibold uppercase">
-                4. Ringkasan Arus Kas
+              <p className="text-muted-foreground text-sm font-semibold">
+                4. Ringkasan arus kas
               </p>
               {latestMonth ? (
-                <div className="mt-2 flex flex-col gap-1 text-xs">
+                <div className="mt-2 flex flex-col gap-1 text-sm tabular-nums">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">
                       Pemasukan Internal
