@@ -13,12 +13,12 @@ export default async function NewSheetsPage() {
       <PageBreadcrumb
         items={[
           { title: "Direktori data", href: "/direktori-data" },
-          { title: "Sheets Baru" },
+          { title: "Direktori baru" },
         ]}
       />
       <PageHeader
-        title="Sheets Baru"
-        description="Isi transaksi langsung di editor Spreadsheet atau unggah berkas Excel/CSV."
+        title="Direktori baru"
+        description="Isi transaksi langsung di tabel atau unggah berkas Excel atau CSV."
       />
       <SheetsEditor today={today} />
     </div>

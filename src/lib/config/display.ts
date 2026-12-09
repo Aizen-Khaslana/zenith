@@ -63,3 +63,6 @@ export const CLIP_LABEL_LINE_PX = 16;
 export const CLIP_LABEL_CHAR_PX = 7;
 export const CLIP_LABEL_MIN_SPACING_PX = 6;
 export const CLIP_LABEL_MAX_ROWS = 2;
+
+/** Satu megabita dalam bita, untuk menampilkan batas ukuran berkas unggah. */
+export const BYTES_PER_MEGABYTE = 1_048_576;
