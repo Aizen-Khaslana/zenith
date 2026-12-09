@@ -6,6 +6,7 @@ import {
   AI_MAX_CALLS_PER_REQUEST,
   AI_MAX_RETRY,
   AI_MAX_VALIDATION_RETRY,
+  AI_MIN_ATTEMPT_MS,
   AI_MODEL_NAME,
   AI_RETRY_BACKOFF_MS,
   AI_RETRY_JITTER_MS,
@@ -15,9 +16,12 @@ import {
 } from "@/lib/config/constants";
 
 import {
+  classifyQuota,
   createGeminiCaller,
   extractResponseText,
+  type AttemptLog,
   type GenerateContentFn,
+  type RequestLog,
 } from "../gemini-client";
 
 /** Respons dengan satu part teks, bentuk candidates[0].content.parts. */
@@ -305,12 +309,13 @@ describe("createGeminiCaller (K13)", () => {
   test("percobaan ulang validasi tidak menembus anggaran waktu", async () => {
     let clock = 0;
     let calls = 0;
+    // K33: setelah panggilan pertama sisa anggaran di bawah batas minimum.
     const call = createGeminiCaller({
-      budgetMs: 1_000,
+      budgetMs: AI_MIN_ATTEMPT_MS * 2,
       now: () => clock,
       generate: async () => {
         calls += 1;
-        clock += 1_000;
+        clock += AI_MIN_ATTEMPT_MS + 1;
         return reply("{}");
       },
     });
@@ -355,7 +360,8 @@ describe("penghitung terpisah, jeda mundur, dan model cadangan (K28)", () => {
     });
     const out = await call({
       ...req,
-      validate: (d) => ((d as { judul?: string }).judul ? [] : ["judul: kosong"]),
+      validate: (d) =>
+        (d as { judul?: string }).judul ? [] : ["judul: kosong"],
     });
     expect(out).toMatchObject({ ok: true, attempts: 2 + AI_MAX_RETRY });
   });
@@ -455,8 +461,8 @@ describe("penghitung terpisah, jeda mundur, dan model cadangan (K28)", () => {
       generate: async (args) => {
         models.push(args.model);
         // Jam tiruan tidak menjalankan timer timeout, jadi durasi per
-        // percobaan dibuat di bawah AI_TIMEOUT_MS.
-        clock.advance(AI_TIMEOUT_MS / 2);
+        // percobaan dibuat jauh di bawah AI_TIMEOUT_MS dan sisa anggaran.
+        clock.advance(AI_TIMEOUT_MS / 4);
         throw apiError(503);
       },
     });
@@ -466,5 +472,242 @@ describe("penghitung terpisah, jeda mundur, dan model cadangan (K28)", () => {
     );
     expect(out.latencyMs).toBeLessThanOrEqual(AI_TOTAL_BUDGET_MS);
     expect(out).toMatchObject({ ok: false });
+  });
+});
+
+/** Galat 429 berbentuk ApiError SDK: badan galat Google sebagai JSON di message. */
+function quotaError(quotaId: string | null) {
+  const details =
+    quotaId === null
+      ? []
+      : [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            violations: [{ quotaMetric: "m", quotaId }],
+          },
+          {
+            "@type": "type.googleapis.com/google.rpc.RetryInfo",
+            retryDelay: "20s",
+          },
+        ];
+  const body = {
+    error: {
+      code: 429,
+      message: "quota",
+      status: "RESOURCE_EXHAUSTED",
+      details,
+    },
+  };
+  return Object.assign(new Error(JSON.stringify(body)), { status: 429 });
+}
+
+const DAILY = "GenerateRequestsPerDayPerProjectPerModel-FreeTier";
+const PER_MINUTE = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier";
+
+describe("klasifikasi 429 (K33)", () => {
+  test("quotaId PerDay berarti kuota harian", () => {
+    expect(classifyQuota(quotaError(DAILY).message)).toBe("HARIAN");
+  });
+
+  test("semua quotaId PerMinute berarti per menit", () => {
+    expect(classifyQuota(quotaError(PER_MINUTE).message)).toBe("PER_MENIT");
+  });
+
+  test("tanpa QuotaFailure atau bukan JSON berarti tidak pasti", () => {
+    expect(classifyQuota(quotaError(null).message)).toBe("TIDAK_PASTI");
+    expect(classifyQuota("HTTP 429")).toBe("TIDAK_PASTI");
+    expect(classifyQuota('{"error":{"details":"x"}}')).toBe("TIDAK_PASTI");
+  });
+});
+
+describe("anggaran dari awal permintaan dan minimum percobaan (K33)", () => {
+  test("anggaran dihitung dari startedAt: sisa kurang dari minimum, tanpa panggilan", async () => {
+    const clock = fakeClock();
+    clock.advance(100_000);
+    let calls = 0;
+    const done: string[] = [];
+    const call = createGeminiCaller({
+      generate: async () => {
+        calls += 1;
+        return reply("{}");
+      },
+      budgetMs: 40_000,
+      now: clock.now,
+      sleep: clock.sleep,
+      onRequestDone: (log) => done.push(String(log.stopReason)),
+    });
+    const out = await call({
+      ...req,
+      startedAt: clock.now() - (40_000 - AI_MIN_ATTEMPT_MS + 1),
+    });
+    expect(calls).toBe(0);
+    expect(out).toMatchObject({ ok: false, failure: "BUDGET_EXCEEDED" });
+    expect(done[0]).toContain("kurang dari batas minimum");
+  });
+
+  test("jeda mundur dan jitter ikut dihitung: tidak menunggu bila sisa sesudah jeda kurang dari minimum", async () => {
+    const clock = fakeClock();
+    const slept: number[] = [];
+    let calls = 0;
+    const call = createGeminiCaller({
+      generate: async () => {
+        calls += 1;
+        clock.advance(1_000);
+        throw apiError(503);
+      },
+      budgetMs: AI_MIN_ATTEMPT_MS + 1_000 + AI_RETRY_BACKOFF_MS - 1,
+      random: () => 0,
+      now: clock.now,
+      sleep: async (ms) => {
+        slept.push(ms);
+        await clock.sleep(ms);
+      },
+    });
+    const out = await call(req);
+    expect(calls).toBe(1);
+    expect(slept).toEqual([]);
+    expect(out).toMatchObject({ ok: false, failure: "BUDGET_EXCEEDED" });
+  });
+
+  test("batas waktu panggilan terakhir memakai sisa anggaran dan membatalkan panggilan", async () => {
+    let signal: AbortSignal | undefined;
+    const started = Date.now();
+    const call = createGeminiCaller({
+      timeoutMs: 5_000,
+      budgetMs: 1_000,
+      minAttemptMs: 100,
+      generate: (args) => {
+        signal = args.config.abortSignal;
+        // Tidak pernah selesai: hanya timeout yang mengakhiri panggilan.
+        return new Promise(() => undefined);
+      },
+    });
+    const out = await call({ ...req, startedAt: started - 700 });
+    const took = Date.now() - started;
+    expect(out).toMatchObject({ ok: false, attempts: 1 });
+    // Sisa anggaran sekitar 300 ms, jauh di bawah timeout 5 detik.
+    expect(took).toBeLessThan(1_000);
+    expect(signal?.aborted).toBe(true);
+  });
+});
+
+describe("HTTP 429 dan model cadangan (K33)", () => {
+  function run(errors: (Error | null)[]) {
+    const clock = fakeClock();
+    const models: string[] = [];
+    const slept: number[] = [];
+    const results: string[] = [];
+    const call = createGeminiCaller({
+      generate: async (args) => {
+        models.push(args.model);
+        const e = errors[models.length - 1];
+        if (e) throw e;
+        return reply("{}");
+      },
+      random: () => 0,
+      now: clock.now,
+      sleep: async (ms) => {
+        slept.push(ms);
+        await clock.sleep(ms);
+      },
+      onAttempt: (log) => results.push(log.result),
+    });
+    return { call, models, slept, results };
+  }
+
+  test("429 harian langsung beralih ke model cadangan tanpa jeda", async () => {
+    const t = run([quotaError(DAILY)]);
+    const out = await t.call(req);
+    expect(out).toMatchObject({ ok: true, usedFallback: true });
+    expect(t.models).toEqual([AI_MODEL_NAME, AI_FALLBACK_MODEL_NAME]);
+    expect(t.slept).toEqual([]);
+    expect(t.results).toEqual(["429_harian", "berhasil"]);
+  });
+
+  test("429 per menit tetap jeda mundur ke model yang sama", async () => {
+    const t = run([quotaError(PER_MINUTE)]);
+    await t.call(req);
+    expect(t.models).toEqual([AI_MODEL_NAME, AI_MODEL_NAME]);
+    expect(t.slept).toEqual([AI_RETRY_BACKOFF_MS]);
+    expect(t.results[0]).toBe("429_menit");
+  });
+
+  test("429 tidak pasti diperlakukan seperti per menit", async () => {
+    const t = run([quotaError(null)]);
+    await t.call(req);
+    expect(t.models).toEqual([AI_MODEL_NAME, AI_MODEL_NAME]);
+    expect(t.slept).toEqual([AI_RETRY_BACKOFF_MS]);
+  });
+
+  test("model cadangan yang juga kena 429 harian langsung berhenti", async () => {
+    const t = run([quotaError(DAILY), quotaError(DAILY), null]);
+    const out = await t.call(req);
+    expect(out).toMatchObject({ ok: false, failure: "QUOTA", attempts: 2 });
+    expect(t.models).toEqual([AI_MODEL_NAME, AI_FALLBACK_MODEL_NAME]);
+    expect(t.slept).toEqual([]);
+  });
+
+  test("503 tetap beralih setelah yang pertama", async () => {
+    const t = run([apiError(503)]);
+    await t.call(req);
+    expect(t.models).toEqual([AI_MODEL_NAME, AI_FALLBACK_MODEL_NAME]);
+    expect(t.results[0]).toBe("503");
+  });
+});
+
+describe("log per panggilan dan ringkasan (K33)", () => {
+  test("setiap panggilan tercatat dengan label, model, nomor, durasi, dan hasil", async () => {
+    const clock = fakeClock();
+    const attempts: AttemptLog[] = [];
+    const done: RequestLog[] = [];
+    let calls = 0;
+    const call = createGeminiCaller({
+      generate: async () => {
+        calls += 1;
+        clock.advance(1_500);
+        if (calls === 1) throw new TypeError("fetch failed");
+        return reply("{}");
+      },
+      random: () => 0,
+      now: clock.now,
+      sleep: clock.sleep,
+      onAttempt: (log) => attempts.push(log),
+      onRequestDone: (log) => done.push(log),
+    });
+    await call({ ...req, label: "ANALISIS" });
+    expect(attempts).toEqual([
+      {
+        label: "ANALISIS",
+        model: AI_MODEL_NAME,
+        attempt: 1,
+        durationMs: 1_500,
+        result: "jaringan",
+      },
+      {
+        label: "ANALISIS",
+        model: AI_MODEL_NAME,
+        attempt: 2,
+        durationMs: 1_500,
+        result: "berhasil",
+      },
+    ]);
+    expect(done).toEqual([
+      {
+        label: "ANALISIS",
+        totalMs: 1_500 + AI_RETRY_BACKOFF_MS + 1_500,
+        calls: 2,
+        result: "berhasil",
+        model: AI_MODEL_NAME,
+        stopReason: null,
+      },
+    ]);
+  });
+
+  test("JSON tidak valid tidak mengutip teks keluaran", async () => {
+    const call = createGeminiCaller({
+      generate: async () => reply("bukan json Kopi Rahasia Zeta"),
+    });
+    const out = await call(req);
+    expect(out).toMatchObject({ ok: false, detail: "JSON tidak valid" });
   });
 });

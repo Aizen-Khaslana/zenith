@@ -1,8 +1,9 @@
-// Pemanggil Gemini (docs/KEPUTUSAN.md K13, K28): timeout per percobaan, dua
-// penghitung percobaan ulang yang terpisah (galat sementara: HTTP 503, 429,
-// 5xx lain, galat jaringan, timeout; dan keluaran yang gagal validasi), jeda
-// mundur eksponensial dengan jitter, model cadangan setelah HTTP 503 pertama,
-// dan anggaran waktu total. Keluaran yang bukan JSON langsung gagal tanpa
+// Pemanggil Gemini (docs/KEPUTUSAN.md K13, K28, K33): timeout per percobaan,
+// dua penghitung percobaan ulang yang terpisah (galat sementara: HTTP 503,
+// 429, 5xx lain, galat jaringan, timeout; dan keluaran yang gagal validasi),
+// jeda mundur eksponensial dengan jitter, model cadangan setelah HTTP 503
+// pertama atau HTTP 429 kuota harian, dan anggaran waktu total yang dihitung
+// dari awal permintaan. Keluaran yang bukan JSON langsung gagal tanpa
 // percobaan ulang.
 // Pemanggilan SDK disuntikkan agar tes tidak pernah memanggil Gemini sungguhan.
 
@@ -14,6 +15,7 @@ import {
   AI_MAX_OUTPUT_TOKENS,
   AI_MAX_RETRY,
   AI_MAX_VALIDATION_RETRY,
+  AI_MIN_ATTEMPT_MS,
   AI_MODEL_NAME,
   AI_RETRY_BACKOFF_MS,
   AI_RETRY_JITTER_MS,
@@ -31,6 +33,43 @@ export type GeminiRequest = {
   validate?: (data: unknown) => string[];
   /** Dipanggil untuk setiap keluaran yang gagal validasi. */
   onInvalid?: (issues: string[], attempt: number) => void;
+  /**
+   * Awal permintaan (jam `now` pemanggil). Anggaran total dihitung dari sini
+   * (K33); bila kosong, dari awal pemanggilan Gemini.
+   */
+  startedAt?: number;
+  /** Label log, misalnya scope. Tidak dikirim ke Gemini. */
+  label?: string;
+};
+
+/** Hasil satu panggilan untuk log (K33). */
+export type AttemptResult =
+  | "berhasil"
+  | "validasi"
+  | "respons_tidak_valid"
+  | "503"
+  | "429_harian"
+  | "429_menit"
+  | "timeout"
+  | "jaringan"
+  | "ditolak";
+
+export type AttemptLog = {
+  label: string | null;
+  model: string;
+  attempt: number;
+  durationMs: number;
+  result: AttemptResult;
+};
+
+export type RequestLog = {
+  label: string | null;
+  totalMs: number;
+  calls: number;
+  result: "berhasil" | GeminiFailure;
+  model: string;
+  /** Alasan berhenti sebelum batas panggilan, bila ada. */
+  stopReason: string | null;
 };
 
 export type GeminiFailure =
@@ -111,6 +150,12 @@ export type GeminiCallerOptions = {
   onAttemptError?: (detail: string, attempt: number, model: string) => void;
   /** Dipanggil saat beralih ke model cadangan. */
   onModelSwitch?: (from: string, to: string, attempt: number) => void;
+  /** Percobaan baru tidak dimulai bila sisa anggaran kurang dari ini (K33). */
+  minAttemptMs?: number;
+  /** Log setiap panggilan, berhasil maupun gagal (K33). */
+  onAttempt?: (log: AttemptLog) => void;
+  /** Log ringkasan per permintaan (K33). */
+  onRequestDone?: (log: RequestLog) => void;
 };
 
 /**
@@ -144,17 +189,69 @@ function httpStatus(error: unknown): number | undefined {
   return undefined;
 }
 
-function classify(error: unknown): { failure: GeminiFailure; retry: boolean } {
+export type QuotaKind = "HARIAN" | "PER_MENIT" | "TIDAK_PASTI";
+
+const QUOTA_FAILURE_TYPE = "type.googleapis.com/google.rpc.QuotaFailure";
+
+/**
+ * Jenis kuota dari pesan ApiError HTTP 429 (K33). SDK @google/genai menaruh
+ * badan galat Google sebagai JSON di `message`. Pelanggaran QuotaFailure
+ * dengan quotaId yang memuat "PerDay" berarti kuota harian; semua yang memuat
+ * "PerMinute" berarti per menit. Bentuk lain dianggap tidak pasti dan
+ * diperlakukan seperti per menit.
+ */
+export function classifyQuota(message: string): QuotaKind {
+  let body: unknown;
+  try {
+    body = JSON.parse(message.slice(message.indexOf("{")));
+  } catch {
+    return "TIDAK_PASTI";
+  }
+  const details = (body as { error?: { details?: unknown } } | null)?.error
+    ?.details;
+  if (!Array.isArray(details)) return "TIDAK_PASTI";
+  const ids: string[] = [];
+  for (const d of details as unknown[]) {
+    if (d === null || typeof d !== "object") continue;
+    const detail = d as { "@type"?: unknown; violations?: unknown };
+    if (detail["@type"] !== QUOTA_FAILURE_TYPE) continue;
+    if (!Array.isArray(detail.violations)) continue;
+    for (const v of detail.violations as unknown[]) {
+      const id = (v as { quotaId?: unknown } | null)?.quotaId;
+      if (typeof id === "string") ids.push(id);
+    }
+  }
+  if (ids.some((id) => id.includes("PerDay"))) return "HARIAN";
+  if (ids.length > 0 && ids.every((id) => id.includes("PerMinute")))
+    return "PER_MENIT";
+  return "TIDAK_PASTI";
+}
+
+function classify(error: unknown): {
+  failure: GeminiFailure;
+  retry: boolean;
+  result: AttemptResult;
+} {
   if (error instanceof AttemptTimeout)
-    return { failure: "TIMEOUT", retry: true };
+    return { failure: "TIMEOUT", retry: true, result: "timeout" };
   const status = httpStatus(error);
   if (status !== undefined) {
-    if (status === HTTP_TOO_MANY_REQUESTS)
-      return { failure: "QUOTA", retry: true };
-    if (status >= HTTP_SERVER_ERROR) return { failure: "NETWORK", retry: true };
-    return { failure: "REQUEST_REJECTED", retry: false };
+    if (status === HTTP_TOO_MANY_REQUESTS) {
+      const message = error instanceof Error ? error.message : "";
+      return {
+        failure: "QUOTA",
+        retry: true,
+        result:
+          classifyQuota(message) === "HARIAN" ? "429_harian" : "429_menit",
+      };
+    }
+    if (status === HTTP_UNAVAILABLE)
+      return { failure: "NETWORK", retry: true, result: "503" };
+    if (status >= HTTP_SERVER_ERROR)
+      return { failure: "NETWORK", retry: true, result: "jaringan" };
+    return { failure: "REQUEST_REJECTED", retry: false, result: "ditolak" };
   }
-  return { failure: "NETWORK", retry: true };
+  return { failure: "NETWORK", retry: true, result: "jaringan" };
 }
 
 /** Status HTTP dan pesan Google untuk log server, tanpa kunci API. */
@@ -193,10 +290,26 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
   const now = opts.now ?? (() => Date.now());
   const sleep = opts.sleep ?? defaultSleep;
   const redact = opts.redact ?? [];
+  const minAttemptMs = opts.minAttemptMs ?? AI_MIN_ATTEMPT_MS;
 
   return async (req) => {
-    const start = now();
+    // K33: anggaran dihitung dari awal permintaan, termasuk semua panggilan,
+    // jeda mundur, dan jitter.
+    const start = req.startedAt ?? now();
     const elapsed = () => now() - start;
+    const label = req.label ?? null;
+    let stopReason: string | null = null;
+    const finish = (outcome: GeminiOutcome): GeminiOutcome => {
+      opts.onRequestDone?.({
+        label,
+        totalMs: Math.round(outcome.latencyMs),
+        calls: outcome.attempts,
+        result: outcome.ok ? "berhasil" : outcome.failure,
+        model: outcome.model,
+        stopReason,
+      });
+      return outcome;
+    };
     let attempts = 0;
     let transientRetries = 0;
     let validationRetries = 0;
@@ -209,11 +322,22 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
 
     while (attempts < maxCalls) {
       const remaining = budgetMs - elapsed();
-      if (remaining <= 0) {
+      if (remaining < minAttemptMs) {
+        // K33: sisa anggaran terlalu sedikit untuk satu panggilan yang wajar.
+        stopReason = "sisa anggaran kurang dari batas minimum percobaan";
         last = { failure: "BUDGET_EXCEEDED", detail: last.detail };
         break;
       }
       attempts += 1;
+      const attemptStart = now();
+      const logAttempt = (result: AttemptResult) =>
+        opts.onAttempt?.({
+          label,
+          model,
+          attempt: attempts,
+          durationMs: Math.round(now() - attemptStart),
+          result,
+        });
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -250,7 +374,8 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
         if (!text) {
           const reason =
             response.candidates?.[0]?.finishReason ?? "tanpa kandidat";
-          return {
+          logAttempt("respons_tidak_valid");
+          return finish({
             ok: false,
             failure: "INVALID_RESPONSE",
             detail: `Respons tanpa teks (finishReason ${reason})`,
@@ -258,58 +383,78 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
             usedFallback,
             attempts,
             latencyMs: elapsed(),
-          };
+          });
         }
         let data: unknown;
         try {
           data = JSON.parse(text) as unknown;
-        } catch (error) {
-          return {
+        } catch {
+          // Pesan galat JSON.parse dapat mengutip teks keluaran, jadi tidak
+          // dicatat (K33: log tanpa teks mentah keluaran AI).
+          logAttempt("respons_tidak_valid");
+          return finish({
             ok: false,
             failure: "INVALID_RESPONSE",
-            detail: `JSON tidak valid: ${describe(error)}`,
+            detail: "JSON tidak valid",
             model,
             usedFallback,
             attempts,
             latencyMs: elapsed(),
-          };
+          });
         }
         const issues = req.validate?.(data) ?? [];
         if (issues.length === 0) {
-          return {
+          logAttempt("berhasil");
+          return finish({
             ok: true,
             data,
             model,
             usedFallback,
             attempts,
             latencyMs: elapsed(),
-          };
+          });
         }
+        logAttempt("validasi");
         req.onInvalid?.(issues, attempts);
         last = { failure: "INVALID_OUTPUT", detail: issues.join("; ") };
         if (validationRetries >= maxValidationRetry) break;
         validationRetries += 1;
       } catch (error) {
-        const { failure, retry } = classify(error);
+        const { failure, retry, result } = classify(error);
+        logAttempt(result);
         last = { failure, detail: describe(error, redact) };
         opts.onAttemptError?.(last.detail, attempts, model);
         if (!retry || transientRetries >= maxTransientRetry) break;
+        if (result === "429_harian") {
+          // K33: kuota harian per model. Model cadangan dicoba langsung tanpa
+          // jeda; bila model cadangan juga habis, berhenti.
+          if (!fallbackModel || model === fallbackModel) {
+            stopReason = "kuota harian habis pada model terakhir";
+            break;
+          }
+          transientRetries += 1;
+          opts.onModelSwitch?.(model, fallbackModel, attempts);
+          model = fallbackModel;
+          usedFallback = true;
+          continue;
+        }
         transientRetries += 1;
-        if (
-          httpStatus(error) === HTTP_UNAVAILABLE &&
-          fallbackModel &&
-          model !== fallbackModel
-        ) {
+        if (result === "503" && fallbackModel && model !== fallbackModel) {
           opts.onModelSwitch?.(model, fallbackModel, attempts);
           model = fallbackModel;
           usedFallback = true;
         }
         if (attempts < maxCalls) {
-          const wait = Math.min(
+          const wait =
             backoffMs * 2 ** (transientRetries - 1) +
-              Math.floor(random() * jitterMs),
-            budgetMs - elapsed(),
-          );
+            Math.floor(random() * jitterMs);
+          // K33: jangan menunggu bila sesudahnya anggaran tidak cukup untuk
+          // satu percobaan lagi.
+          if (budgetMs - elapsed() - wait < minAttemptMs) {
+            stopReason = "sisa anggaran setelah jeda kurang dari batas minimum";
+            last = { failure: "BUDGET_EXCEEDED", detail: last.detail };
+            break;
+          }
           if (wait > 0) await sleep(wait);
         }
       } finally {
@@ -317,14 +462,14 @@ export function createGeminiCaller(opts: GeminiCallerOptions): GeminiCaller {
       }
     }
 
-    return {
+    return finish({
       ok: false,
       ...last,
       model,
       usedFallback,
       attempts,
       latencyMs: elapsed(),
-    };
+    });
   };
 }
 
@@ -338,5 +483,8 @@ export function createDefaultGeminiCaller(apiKey: string): GeminiCaller {
       console.warn("[gemini] percobaan gagal", { attempt, model, detail }),
     onModelSwitch: (from, to, attempt) =>
       console.warn("[gemini] beralih ke model cadangan", { attempt, from, to }),
+    // K33: hanya scope, model, nomor percobaan, durasi, dan hasil.
+    onAttempt: (log) => console.info("[gemini] panggilan", log),
+    onRequestDone: (log) => console.info("[gemini] permintaan selesai", log),
   });
 }

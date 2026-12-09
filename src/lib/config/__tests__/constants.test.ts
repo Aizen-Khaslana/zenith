@@ -24,12 +24,16 @@ const LAMPIRAN_C = {
   MAX_DIRECTORIES_PER_USER: 10,
   MAX_DIRECTORY_NAME_LENGTH: 100,
   MAX_TARGET_TITLE_LENGTH: 60,
-  AI_TIMEOUT_MS: 10_000,
+  // K33 (B1.2): 1,5 x p95 terukur, dibatasi 15 sampai 25 detik.
+  AI_TIMEOUT_MS: 25_000,
   AI_MAX_RETRY: 2,
   // K28 (B1.1): 1 panggilan awal + 2 ulang galat sementara + 1 ulang validasi.
   AI_MAX_CALLS_PER_REQUEST: 4,
   AI_MAX_VALIDATION_RETRY: 1,
-  AI_TOTAL_BUDGET_MS: 25_000,
+  // K33: dihitung dari awal permintaan.
+  AI_TOTAL_BUDGET_MS: 40_000,
+  // K33: sisa anggaran minimum untuk memulai percobaan baru.
+  AI_MIN_ATTEMPT_MS: 5_000,
   AI_MAX_LABELS: 5,
   AI_LABEL_MAX_CHARS: 40,
   ENGINE_VERSION: "1.1.0",
@@ -50,7 +54,8 @@ const EXCEPTIONS = {
   AI_THINKING_LEVEL: "minimal",
   AI_RETRY_BACKOFF_MS: 1_000,
   AI_COOLDOWN_MS: { DASHBOARD: 300_000, ANALISIS: 60_000, RUNWAY: 60_000 },
-  PROMPT_VERSION: "3.1.0",
+  // K33 (B1.2): whitelist rekomendasi ANALISIS dan larangan status di ringkasan.
+  PROMPT_VERSION: "3.2.0",
   AI_SAVING_CUT_PERCENTS: [25, 50],
   AI_TREND_STABLE_PERCENT: 5,
   AI_OUTPUT_LIMITS: {
@@ -142,6 +147,10 @@ const EXCEPTIONS = {
   AI_DASHBOARD_SARAN_PLACEHOLDERS: [
     "batas_aman_harian",
     "kelebihan_per_hari",
+    "skenario_n_pangkas",
+    "skenario_n_hemat_per_hari",
+  ],
+  AI_ANALISIS_REKOMENDASI_PLACEHOLDERS: [
     "skenario_n_pangkas",
     "skenario_n_hemat_per_hari",
   ],

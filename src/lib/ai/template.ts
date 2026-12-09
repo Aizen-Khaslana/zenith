@@ -43,7 +43,10 @@ const DASHBOARD_TITLES = {
   KRITIS: "Pengeluaran sudah melampaui pemasukan.",
 } as const;
 
-function overLimit(p: { kelebihan_per_hari: number; batas_aman_harian: number | null }): boolean {
+function overLimit(p: {
+  kelebihan_per_hari: number;
+  batas_aman_harian: number | null;
+}): boolean {
   return p.batas_aman_harian !== null && p.kelebihan_per_hari > 0;
 }
 
@@ -94,12 +97,6 @@ export function dashboardTemplate(p: DashboardPayload): DashboardOutput {
     saran,
   };
 }
-
-const TIER_KEY: Record<ExpenseTier, string> = {
-  PRIMER: "primer",
-  SEKUNDER: "sekunder",
-  TERSIER: "tersier",
-};
 
 const TIERS: readonly ExpenseTier[] = ["PRIMER", "SEKUNDER", "TERSIER"];
 
@@ -156,29 +153,35 @@ export function analisisTemplate(p: AnalisisPayload): AnalisisOutput {
     });
   }
 
+  // K33: nominal rekomendasi hanya dari skenario pangkas Tersier. Skenario
+  // hanya ditawarkan bila hematnya lebih dari nol; tanpa skenario,
+  // rekomendasi ditulis tanpa nominal.
   const rekomendasi: { aksi: string }[] = [];
   const [small, large] = p.skenario_hemat;
-  if (tiers.TERSIER.nominal > 0 && small && small.hemat_per_hari > 0) {
+  if (small && small.hemat_per_hari > 0) {
     rekomendasi.push({
       aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
     });
+    if (large && large.hemat_per_hari > 0) {
+      rekomendasi.push({
+        aksi: "Bila belum cukup, pangkas Tersier {skenario_2_pangkas} agar hemat {skenario_2_hemat_per_hari}.",
+      });
+    }
   } else if (tiers.SEKUNDER.nominal > 0) {
     rekomendasi.push({
-      aksi: "Tunda belanja Sekunder yang bisa menunggu, totalnya {pengeluaran_sekunder}.",
+      aksi: "Tunda belanja Sekunder yang bisa menunggu sampai bulan depan.",
     });
   } else {
     rekomendasi.push({
-      aksi: `Jaga pengeluaran ${topLabel} tetap di sekitar {pengeluaran_${TIER_KEY[top]}}.`,
+      aksi: `Catat setiap pengeluaran ${topLabel} agar polanya mudah dipantau.`,
     });
   }
-  if (p.pos_teratas.length > 0) {
-    rekomendasi.push({
-      aksi: "Tinjau pos {pos_1} di kategori {pos_1_tier} senilai {pos_1_nominal}.",
-    });
-  } else if (large && large.hemat_per_hari > 0) {
-    rekomendasi.push({
-      aksi: "Pangkas Tersier {skenario_2_pangkas} agar hemat {skenario_2_hemat_per_hari}.",
-    });
+  if (rekomendasi.length < AI_OUTPUT_LIMITS.ANALISIS.rekomendasiMax) {
+    if (p.pos_teratas.length > 0) {
+      rekomendasi.push({
+        aksi: "Tinjau pos terbesar di kategori {pos_1_tier} sebelum belanja berikutnya.",
+      });
+    }
   }
 
   return {

@@ -4,6 +4,7 @@
 
 import {
   AI_CARD_PLACEHOLDERS,
+  AI_ANALISIS_REKOMENDASI_PLACEHOLDERS,
   AI_DASHBOARD_SARAN_PLACEHOLDERS,
   AI_DAILY_UNIT,
   AI_FORBIDDEN_PHRASES,
@@ -117,7 +118,7 @@ const BRIEFS: Record<AiScope, { tugas: string; fokus: string; batas: string }> =
       tugas:
         "tulis analisis pengeluaran untuk tab Analisis. Kartu di bawahnya sudah menampilkan porsi dan nominal tiap kategori, komposisi pemasukan, dan lima pos terbesar beserta nominalnya.",
       fokus:
-        "ringkasan satu kalimat berupa kesimpulan; temuan berupa perbandingan antarkategori atau antarpos, atau pos yang paling sering dicatat, bukan pengulangan porsi kategori, pos teratas, atau komposisi pemasukan; rekomendasi menyebut nama kategori (Primer, Sekunder, atau Tersier) dan nominal penghematan.",
+        "ringkasan satu kalimat berupa kesimpulan tentang pola pengeluaran, yaitu kategori atau pos yang paling menonjol, bukan status kesehatan; status sudah tampil di tab Ringkasan, jadi jangan menulis kata Sehat, Rawan, atau Kritis di ringkasan; temuan berupa perbandingan antarkategori atau antarpos, atau pos yang paling sering dicatat, bukan pengulangan porsi kategori, pos teratas, atau komposisi pemasukan; rekomendasi menyebut nama kategori (Primer, Sekunder, atau Tersier).",
       batas: `ringkasan tepat ${A.ringkasanKalimat} kalimat, paling banyak ${A.ringkasan} karakter; temuan ${A.temuanMin} sampai ${A.temuanMax} butir, judul paling banyak ${A.temuanJudul} karakter dan detail paling banyak ${A.temuanDetail} karakter; rekomendasi ${A.rekomendasiMin} sampai ${A.rekomendasiMax} butir, aksi paling banyak ${A.aksi} karakter setelah dirender: tulis satu kalimat, paling banyak ${A.aksiKata} kata, tanpa anak kalimat; setiap placeholder dihitung sekitar ${AI_PLACEHOLDER_RENDER_CHARS} karakter saat dirender, jadi hemat kata di sekitarnya.`,
     },
     RUNWAY: {
@@ -205,13 +206,7 @@ export function placeholderMeaning(name: string): string | null {
 }
 
 export type PlaceholderUnit =
-  | "RUPIAH"
-  | "RUPIAH_HARIAN"
-  | "PERSEN"
-  | "TANGGAL"
-  | "HARI"
-  | "ANGKA"
-  | "TEKS";
+  "RUPIAH" | "RUPIAH_HARIAN" | "PERSEN" | "TANGGAL" | "HARI" | "ANGKA" | "TEKS";
 
 /** Satuan yang dihitung sebagai placeholder nominal pada saran (K27). */
 export function isNominalUnit(unit: PlaceholderUnit): boolean {
@@ -267,9 +262,10 @@ export function isCardPlaceholder(scope: AiScope, name: string): boolean {
 export type FieldRole = "judul" | "ringkasan" | "isi" | "saran";
 
 /**
- * Placeholder yang ditawarkan untuk satu peran field (K28). Judul, ringkasan,
- * dan isi tidak mendapat placeholder kartu. Saran DASHBOARD hanya mendapat
- * daftar putih tindakan ke depan; saran scope lain mendapat semua.
+ * Placeholder yang ditawarkan untuk satu peran field (K28, K33). Judul,
+ * ringkasan, dan isi tidak mendapat placeholder kartu. Saran DASHBOARD hanya
+ * mendapat daftar putih tindakan ke depan. Rekomendasi ANALISIS hanya mendapat
+ * placeholder skenario dan placeholder kategori. Saran RUNWAY mendapat semua.
  */
 export function allowedPlaceholders(
   scope: AiScope,
@@ -278,6 +274,12 @@ export function allowedPlaceholders(
 ): string[] {
   if (role !== "saran")
     return names.filter((n) => !isCardPlaceholder(scope, n));
+  if (scope === "ANALISIS") {
+    const whitelist = AI_ANALISIS_REKOMENDASI_PLACEHOLDERS as readonly string[];
+    return names.filter(
+      (n) => whitelist.includes(genericName(n)) || n.endsWith("_tier"),
+    );
+  }
   if (scope !== "DASHBOARD") return [...names];
   const whitelist = AI_DASHBOARD_SARAN_PLACEHOLDERS as readonly string[];
   return names.filter((n) => whitelist.includes(genericName(n)));
@@ -361,6 +363,22 @@ export function buildContext<S extends AiScope>(
 }
 
 /**
+ * Aturan nominal rekomendasi ANALISIS (K33). Contoh benar hanya ditulis bila
+ * placeholder skenario memang ditawarkan, agar model tidak meniru nama yang
+ * tidak tersedia.
+ */
+function analisisNominalNote(names: readonly string[]): string {
+  const offered = allowedPlaceholders("ANALISIS", "saran", names).some((n) =>
+    isNominalUnit(placeholderUnit(n)),
+  );
+  const wrong = 'Salah: "Pangkas Tersier senilai {pengeluaran_tersier}."';
+  if (!offered) {
+    return `Daftar rekomendasi tidak memuat placeholder nominal, jadi tulis rekomendasi tanpa nominal. ${wrong}`;
+  }
+  return `Nominal rekomendasi hanya boleh berupa target penghematan dari placeholder skenario di daftar rekomendasi, bukan total kategori atau nominal pos yang sudah dibelanjakan. Benar: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}." ${wrong}`;
+}
+
+/**
  * User message per scope (K23): tugas, batas panjang, label kualitatif, NAMA
  * placeholder beserta artinya, dan daftar placeholder per bidang (K28). Nilai
  * placeholder, payload angka, dan nama pos tidak dikirim.
@@ -371,6 +389,10 @@ export function buildUserMessage<S extends AiScope>(
 ): string {
   const brief = BRIEFS[scope];
   const names = Object.keys(placeholderValues(scope, payload, null));
+  const fokus =
+    scope === "ANALISIS"
+      ? `${brief.fokus} ${analisisNominalNote(names)}`
+      : brief.fokus;
   const list = names.map((n) => {
     const meaning = placeholderMeaning(n);
     if (meaning === null) throw new Error(`Arti placeholder {${n}} belum ada`);
@@ -388,7 +410,7 @@ export function buildUserMessage<S extends AiScope>(
   return [
     `Scope: ${scope}`,
     `Tugas: ${brief.tugas}`,
-    `Fokus: ${brief.fokus}`,
+    `Fokus: ${fokus}`,
     `Batas panjang (placeholder nanti diganti nilai, sisakan ruang): ${brief.batas}`,
     "konteks:",
     JSON.stringify(buildContext(scope, payload), null, 2),

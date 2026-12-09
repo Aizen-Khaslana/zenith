@@ -91,11 +91,7 @@ describe("validateOutput", () => {
 
   test("struktur salah ditolak", () => {
     expect(
-      validateOutput(
-        "DASHBOARD",
-        { ...validDashboard, poin: [] },
-        display,
-      ).ok,
+      validateOutput("DASHBOARD", { ...validDashboard, poin: [] }, display).ok,
     ).toBe(false);
     expect(
       validateOutput(

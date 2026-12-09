@@ -54,15 +54,29 @@ export const MAX_DIRECTORY_NAME_LENGTH = 100;
 export const MAX_TARGET_TITLE_LENGTH = 60;
 
 // AI (FR-07b)
-/** Batas waktu satu panggilan Gemini dalam milidetik. */
-export const AI_TIMEOUT_MS = 10_000;
+/**
+ * Batas waktu satu panggilan Gemini dalam milidetik (K33): 1,5 kali p95
+ * durasi panggilan berhasil hasil pengukuran B1.2 (24,5 detik gabungan kedua
+ * model), dibulatkan ke atas dan dibatasi 15 sampai 25 detik. Panggilan
+ * memakai min(nilai ini, sisa anggaran).
+ */
+export const AI_TIMEOUT_MS = 25_000;
 /**
  * Percobaan ulang untuk galat sementara (HTTP 503, 429, 5xx lain, galat
  * jaringan, timeout). Penghitungnya terpisah dari percobaan ulang validasi (K28).
  */
 export const AI_MAX_RETRY = 2;
-/** Anggaran waktu total ringkasan AI dalam milidetik. */
-export const AI_TOTAL_BUDGET_MS = 25_000;
+/**
+ * Anggaran waktu total satu permintaan narasi dalam milidetik (K33), dihitung
+ * dari awal prosedur tRPC: termasuk baca database, semua panggilan, jeda
+ * mundur, dan jitter.
+ */
+export const AI_TOTAL_BUDGET_MS = 40_000;
+/**
+ * Percobaan baru tidak dimulai bila sisa anggaran total kurang dari ini (K33);
+ * permintaan langsung jatuh ke template.
+ */
+export const AI_MIN_ATTEMPT_MS = 5_000;
 /** Percobaan ulang karena keluaran gagal validasi (K13 revisi, K28). */
 export const AI_MAX_VALIDATION_RETRY = 1;
 /**
@@ -115,7 +129,7 @@ export const AI_COOLDOWN_MS = {
   RUNWAY: 60_000,
 } as const;
 /** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
-export const PROMPT_VERSION = "3.1.0";
+export const PROMPT_VERSION = "3.2.0";
 /** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
 export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 /**
@@ -223,11 +237,7 @@ export const AI_FORBIDDEN_PHRASES = {
   sapaan: ["halo", "hai", "selamat"],
   pengisi: ["mari", "berikut", "perlu diketahui"],
   samar: ["kategori utama"],
-  istilahTeknis: [
-    "skenario pangkas",
-    "skenario pemangkasan",
-    "skenario hemat",
-  ],
+  istilahTeknis: ["skenario pangkas", "skenario pemangkasan", "skenario hemat"],
   judulGenerik: [
     "ringkasan keuangan",
     "ringkasan arus kas",
@@ -251,6 +261,17 @@ export const AI_STATUS_WORDS = ["sehat", "rawan", "kritis"] as const;
 export const AI_DASHBOARD_SARAN_PLACEHOLDERS = [
   "batas_aman_harian",
   "kelebihan_per_hari",
+  "skenario_n_pangkas",
+  "skenario_n_hemat_per_hari",
+] as const;
+/**
+ * Daftar putih placeholder nominal untuk rekomendasi ANALISIS (K33): hanya
+ * target penghematan skenario. Total kategori dan nominal pos yang sudah
+ * terjadi tidak ditawarkan. Placeholder kategori (berakhiran _tier) tetap
+ * diizinkan agar nama kategori bisa disebut (K27). skenario_n berlaku untuk
+ * setiap nomor skenario.
+ */
+export const AI_ANALISIS_REKOMENDASI_PLACEHOLDERS = [
   "skenario_n_pangkas",
   "skenario_n_hemat_per_hari",
 ] as const;

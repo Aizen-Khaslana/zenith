@@ -3,6 +3,8 @@
 import "server-only";
 
 import { env } from "@/env";
+import { AI_SCOPES } from "@/lib/ai/payload";
+import { GEMINI_RESPONSE_SCHEMAS } from "@/lib/ai/schema";
 
 import type { NarrativeDeps } from "../narrative-service";
 import { createDefaultGeminiCaller, type GeminiCaller } from "./gemini-client";
@@ -18,6 +20,26 @@ function geminiCaller(): GeminiCaller | null {
   return caller;
 }
 
+/** Scope permintaan dari skema respons yang dipakai layanan, untuk log. */
+function scopeOf(schema: Record<string, unknown>): string | null {
+  return AI_SCOPES.find((s) => GEMINI_RESPONSE_SCHEMAS[s] === schema) ?? null;
+}
+
+/**
+ * Dipanggil router di awal setiap prosedur. Jam saat ini menjadi awal
+ * anggaran total Gemini (K33), sehingga waktu baca database sebelum panggilan
+ * ikut dihitung.
+ */
 export function narrativeDeps(): NarrativeDeps {
-  return { gemini: geminiCaller(), now: () => new Date() };
+  const requestStart = Date.now();
+  const base = geminiCaller();
+  const gemini: GeminiCaller | null = base
+    ? (req) =>
+        base({
+          ...req,
+          startedAt: req.startedAt ?? requestStart,
+          label: req.label ?? scopeOf(req.responseSchema) ?? undefined,
+        })
+    : null;
+  return { gemini, now: () => new Date() };
 }

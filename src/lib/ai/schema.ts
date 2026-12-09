@@ -140,7 +140,12 @@ function textFields<S extends AiScope>(
   }
   const o = out as RunwayOutput;
   return [
-    { path: "ringkasan", value: o.ringkasan, max: R.ringkasan, role: "ringkasan" },
+    {
+      path: "ringkasan",
+      value: o.ringkasan,
+      max: R.ringkasan,
+      role: "ringkasan",
+    },
     ...o.langkah.map((l, i) => ({
       path: `langkah.${i}.aksi`,
       value: l.aksi,
@@ -257,6 +262,16 @@ function contentIssues(
     sentences.length > A.ringkasanKalimat
   ) {
     issues.push(`${field.path}: lebih dari ${A.ringkasanKalimat} kalimat`);
+  }
+  // K33: ringkasan ANALISIS membahas pola pengeluaran, bukan status yang
+  // sudah tampil di tab Ringkasan. Kata status di bidang lain tetap diatur
+  // aturan kesesuaian status (K28 butir 4).
+  if (
+    scope === "ANALISIS" &&
+    field.role === "ringkasan" &&
+    statusWordsIn(bare).length > 0
+  ) {
+    issues.push(`${field.path}: kata status di ringkasan ANALISIS`);
   }
   if (field.role === "saran") {
     const names = placeholdersIn(field.value);

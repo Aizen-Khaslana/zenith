@@ -140,7 +140,7 @@ export function conditionTransactions(
   for (const item of RECURRING) {
     for (let i = 0; i < item.count; i++) {
       rows.push({
-        date: day(1 + ((i * 30) / item.count | 0)),
+        date: day(1 + (((i * 30) / item.count) | 0)),
         label: item.label,
         amount: item.amount,
         type: "PENGELUARAN",

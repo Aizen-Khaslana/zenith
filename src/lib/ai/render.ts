@@ -168,10 +168,7 @@ const TIER_KEYS = [
   ["TERSIER", "tersier"],
 ] as const;
 
-function analisis(
-  p: AnalisisPayload,
-  labels: AiLabels | null,
-): PlaceholderMap {
+function analisis(p: AnalisisPayload, labels: AiLabels | null): PlaceholderMap {
   const map = common(p);
   for (const [tier, key] of TIER_KEYS) {
     const t = p.pengeluaran_per_tier[tier];
@@ -198,7 +195,9 @@ function analisis(
     map.pos_tersering_tier = EXPENSE_TIER_LABELS[p.pos_tersering.tier];
     map.pos_tersering_transaksi = count(p.pos_tersering.jumlah_transaksi);
   }
-  scenarios(map, p.skenario_hemat, false);
+  // K33: rekomendasi ANALISIS hanya bernominal skenario, jadi hanya skenario
+  // dengan penghematan nyata yang ditawarkan, sama seperti DASHBOARD (K28).
+  scenarios(map, p.skenario_hemat, true);
   return map;
 }
 

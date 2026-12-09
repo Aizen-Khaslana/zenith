@@ -42,7 +42,8 @@ const GOOD = {
         teks: "Belanja harian melewati batas aman sebesar {kelebihan_per_hari}.",
       },
     ],
-    saran: "Kurangi belanja harian sebesar {kelebihan_per_hari} mulai hari ini.",
+    saran:
+      "Kurangi belanja harian sebesar {kelebihan_per_hari} mulai hari ini.",
   },
   ANALISIS: {
     ringkasan: "Belanja Primer jauh melampaui Sekunder dan Tersier.",
@@ -60,7 +61,9 @@ const GOOD = {
   },
   RUNWAY: {
     ringkasan: "Saldo {saldo_sekarang} tidak cukup sampai akhir bulan.",
-    langkah: [{ aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." }],
+    langkah: [
+      { aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." },
+    ],
   },
 } as const;
 
@@ -145,9 +148,7 @@ describe("validator isi (K27)", () => {
   test("frasa samar dan istilah teknis ditolak di mana saja", () => {
     const issues = issuesOf("ANALISIS", {
       ...GOOD.ANALISIS,
-      temuan: [
-        { judul: "Kategori utama", detail: "Belanja tetap besar." },
-      ],
+      temuan: [{ judul: "Kategori utama", detail: "Belanja tetap besar." }],
       rekomendasi: [
         {
           aksi: "Terapkan skenario pangkas Tersier agar hemat {skenario_1_hemat_per_hari}.",
@@ -192,7 +193,9 @@ describe("validator isi (K27)", () => {
     expect(
       issuesOf("ANALISIS", {
         ...GOOD.ANALISIS,
-        rekomendasi: [{ aksi: "Kurangi jajan agar hemat {skenario_1_hemat_per_hari}." }],
+        rekomendasi: [
+          { aksi: "Kurangi jajan agar hemat {skenario_1_hemat_per_hari}." },
+        ],
       }),
     ).toEqual(["rekomendasi.0.aksi: rekomendasi tanpa nama kategori"]);
     // Placeholder kategori juga diterima.
@@ -200,7 +203,9 @@ describe("validator isi (K27)", () => {
       issuesOf("ANALISIS", {
         ...GOOD.ANALISIS,
         rekomendasi: [
-          { aksi: "Tinjau pos di kategori {pos_1_tier} senilai {pos_1_nominal}." },
+          {
+            aksi: "Pangkas pos di kategori {pos_1_tier} agar hemat {skenario_1_hemat_per_hari}.",
+          },
         ],
       }),
     ).toEqual([]);
@@ -297,7 +302,6 @@ describe("template mengikuti prinsip yang sama (K27)", () => {
       expect(rendered).not.toMatch(/\{[a-z0-9_]+\}/);
     },
   );
-
 });
 
 describe("baris lama ai_feedbacks (PROMPT_VERSION 2.x)", () => {
