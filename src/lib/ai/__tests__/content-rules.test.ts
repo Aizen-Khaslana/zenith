@@ -18,7 +18,7 @@ import {
 import { placeholderValues, placeholdersIn, renderContent } from "../render";
 import { OUTPUT_SCHEMAS, validateOutput } from "../schema";
 import { buildTemplate } from "../template";
-import { conditionInputs, type Condition } from "./fixtures";
+import { conditionInputs, padToMin, type Condition } from "./fixtures";
 
 const CONDITIONS: Condition[] = ["SEHAT", "RAWAN", "KRITIS"];
 
@@ -42,7 +42,8 @@ const GOOD = {
         teks: "Belanja harian melewati batas aman sebesar {kelebihan_per_hari}.",
       },
     ],
-    saran: "Kurangi belanja harian sebesar {kelebihan_per_hari} mulai hari ini.",
+    saran:
+      "Kurangi belanja harian sebesar {kelebihan_per_hari} mulai hari ini.",
   },
   ANALISIS: {
     ringkasan: "Belanja Primer jauh melampaui Sekunder dan Tersier.",
@@ -51,67 +52,183 @@ const GOOD = {
         judul: "Pos paling sering",
         detail: "{pos_tersering} dicatat {pos_tersering_transaksi} kali.",
       },
+      {
+        judul: "Sekunder paling ringan",
+        detail: "Belanja Sekunder paling kecil di antara kategori.",
+      },
     ],
     rekomendasi: [
       {
         aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
       },
+      { aksi: "Tunda belanja Sekunder yang bisa menunggu sampai bulan depan." },
     ],
   },
   RUNWAY: {
     ringkasan: "Saldo {saldo_sekarang} tidak cukup sampai akhir bulan.",
-    langkah: [{ aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." }],
+    langkah: [
+      { aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." },
+      { aksi: "Catat setiap belanja Tersier sebelum membayar." },
+    ],
   },
 } as const;
 
-function issuesOf(scope: AiScope, raw: unknown): string[] {
+/** Validasi apa adanya, untuk tes jumlah butir. */
+function rawIssuesOf(scope: AiScope, raw: unknown): string[] {
   const r = validateOutput(scope, raw, setup(scope).display);
   return r.ok ? [] : r.issues;
 }
 
-describe("batas jumlah butir (K27)", () => {
+/** Validasi dengan daftar dilengkapi sampai minimum (K36), untuk tes isi. */
+function issuesOf(scope: AiScope, raw: Record<string, unknown>): string[] {
+  return rawIssuesOf(scope, padToMin(raw));
+}
+
+const D = AI_OUTPUT_LIMITS.DASHBOARD;
+const A = AI_OUTPUT_LIMITS.ANALISIS;
+const R = AI_OUTPUT_LIMITS.RUNWAY;
+
+function repeat<T>(item: T, n: number): T[] {
+  return Array.from({ length: n }, () => item);
+}
+
+describe("batas jumlah butir (K36)", () => {
+  test("angka batas sesuai K36", () => {
+    expect([D.poinMin, D.poinMax]).toEqual([2, 3]);
+    expect([A.temuanMin, A.temuanMax]).toEqual([2, 3]);
+    expect([A.rekomendasiMin, A.rekomendasiMax]).toEqual([2, 3]);
+    expect([R.langkahMin, R.langkahMax]).toEqual([2, 3]);
+  });
+
   test.each(AI_SCOPES.map((s) => [s]))("%s: contoh sah lolos", (scope) => {
-    expect(issuesOf(scope, GOOD[scope])).toEqual([]);
+    expect(rawIssuesOf(scope, GOOD[scope])).toEqual([]);
   });
 
-  test("DASHBOARD paling banyak dua poin", () => {
-    const poin = [...GOOD.DASHBOARD.poin, GOOD.DASHBOARD.poin[0]];
-    expect(AI_OUTPUT_LIMITS.DASHBOARD.poinMax).toBe(2);
-    expect(issuesOf("DASHBOARD", { ...GOOD.DASHBOARD, poin })).not.toEqual([]);
+  const LISTS = [
+    ["DASHBOARD", "poin", D.poinMin, D.poinMax],
+    ["ANALISIS", "temuan", A.temuanMin, A.temuanMax],
+    ["ANALISIS", "rekomendasi", A.rekomendasiMin, A.rekomendasiMax],
+    ["RUNWAY", "langkah", R.langkahMin, R.langkahMax],
+  ] as const;
+
+  test.each(LISTS.map((l) => [...l]))(
+    "%s %s: minimum dan maksimum lolos, satu di luar batas ditolak",
+    (scope, key, min, max) => {
+      const good = GOOD[scope] as Record<string, unknown>;
+      const item = (good[key] as readonly unknown[])[0];
+      const withCount = (n: number) =>
+        rawIssuesOf(scope, { ...good, [key]: repeat(item, n) });
+      expect(withCount(min)).toEqual([]);
+      expect(withCount(max)).toEqual([]);
+      expect(withCount(min - 1)).toContain(
+        `${key}: Array must contain at least ${min} element(s)`,
+      );
+      expect(withCount(max + 1)).toContain(
+        `${key}: Array must contain at most ${max} element(s)`,
+      );
+    },
+  );
+
+  test("ringkasan ANALISIS 1 sampai 2 kalimat", () => {
+    const one = "Primer paling besar.";
+    const two = `${one} Tersier paling kecil.`;
+    const three = `${two} Sekunder di tengah.`;
+    const of = (ringkasan: string) =>
+      rawIssuesOf("ANALISIS", { ...GOOD.ANALISIS, ringkasan });
+    expect(of(one)).toEqual([]);
+    expect(of(two)).toEqual([]);
+    expect(of(three)).toEqual([
+      `ringkasan: lebih dari ${A.ringkasanKalimat} kalimat`,
+    ]);
   });
 
-  test("ANALISIS paling banyak dua temuan dan dua rekomendasi", () => {
-    const t = GOOD.ANALISIS.temuan[0];
-    const r = GOOD.ANALISIS.rekomendasi[0];
-    expect(
-      issuesOf("ANALISIS", { ...GOOD.ANALISIS, temuan: [t, t, t] }),
-    ).not.toEqual([]);
-    expect(
-      issuesOf("ANALISIS", { ...GOOD.ANALISIS, rekomendasi: [r, r, r] }),
-    ).not.toEqual([]);
-    expect(
-      issuesOf("ANALISIS", {
-        ...GOOD.ANALISIS,
-        temuan: [t, t],
-        rekomendasi: [r, r],
+  // Teks berisi huruf a tanpa placeholder: panjang render sama dengan panjang teks.
+  const text = (n: number) => `${"a".repeat(n - 1)}.`;
+  const LENGTHS = [
+    [
+      "DASHBOARD",
+      "poin.0.teks",
+      D.poinTeks,
+      (t: string) => ({
+        ...GOOD.DASHBOARD,
+        poin: [{ ikon: "UANG", teks: t }, GOOD.DASHBOARD.poin[1]],
       }),
-    ).toEqual([]);
-  });
+    ],
+    [
+      "DASHBOARD",
+      "saran",
+      D.saran,
+      (t: string) => ({
+        ...GOOD.DASHBOARD,
+        saran: `Kurangi {kelebihan_per_hari} ${t}`,
+      }),
+    ],
+    [
+      "ANALISIS",
+      "ringkasan",
+      A.ringkasan,
+      (t: string) => ({ ...GOOD.ANALISIS, ringkasan: t }),
+    ],
+    [
+      "ANALISIS",
+      "temuan.0.detail",
+      A.temuanDetail,
+      (t: string) => ({
+        ...GOOD.ANALISIS,
+        temuan: [
+          { judul: "Pos paling sering", detail: t },
+          GOOD.ANALISIS.temuan[1],
+        ],
+      }),
+    ],
+    [
+      "ANALISIS",
+      "rekomendasi.1.aksi",
+      A.aksi,
+      (t: string) => ({
+        ...GOOD.ANALISIS,
+        rekomendasi: [
+          GOOD.ANALISIS.rekomendasi[0],
+          { aksi: `Tersier ${t.slice(8)}` },
+        ],
+      }),
+    ],
+    [
+      "RUNWAY",
+      "ringkasan",
+      R.ringkasan,
+      (t: string) => ({ ...GOOD.RUNWAY, ringkasan: t }),
+    ],
+    [
+      "RUNWAY",
+      "langkah.1.aksi",
+      R.aksi,
+      (t: string) => ({
+        ...GOOD.RUNWAY,
+        langkah: [GOOD.RUNWAY.langkah[0], { aksi: t }],
+      }),
+    ],
+  ] as const;
 
-  test("RUNWAY paling banyak dua langkah", () => {
-    const l = GOOD.RUNWAY.langkah[0];
-    expect(
-      issuesOf("RUNWAY", { ...GOOD.RUNWAY, langkah: [l, l, l] }),
-    ).not.toEqual([]);
-  });
-
-  test("ringkasan ANALISIS hanya satu kalimat", () => {
-    const issues = issuesOf("ANALISIS", {
-      ...GOOD.ANALISIS,
-      ringkasan: "Primer paling besar. Tersier paling kecil.",
-    });
-    expect(issues).toEqual(["ringkasan: lebih dari 1 kalimat"]);
-  });
+  test.each(LENGTHS.map((l) => [l[0], l[1], l[2], l[3]] as const))(
+    "%s %s: tepat di batas lolos, satu karakter lebih ditolak",
+    (scope, path, max, build) => {
+      const { display } = setup(scope);
+      const len = (t: string) => {
+        const r = validateOutput(scope, build(t), display);
+        return r.ok ? [] : r.issues.filter((i) => i.startsWith(`${path}:`));
+      };
+      // Teks saran memuat placeholder: panjang dasar disesuaikan dengan nilai render.
+      const extra =
+        path === "saran"
+          ? "Kurangi  ".length + display.kelebihan_per_hari!.length
+          : 0;
+      expect(len(text(max - extra))).toEqual([]);
+      expect(len(text(max - extra + 1))).toEqual([
+        `${path}: ${max + 1} karakter, batas ${max}`,
+      ]);
+    },
+  );
 });
 
 describe("validator isi (K27)", () => {
@@ -145,9 +262,7 @@ describe("validator isi (K27)", () => {
   test("frasa samar dan istilah teknis ditolak di mana saja", () => {
     const issues = issuesOf("ANALISIS", {
       ...GOOD.ANALISIS,
-      temuan: [
-        { judul: "Kategori utama", detail: "Belanja tetap besar." },
-      ],
+      temuan: [{ judul: "Kategori utama", detail: "Belanja tetap besar." }],
       rekomendasi: [
         {
           aksi: "Terapkan skenario pangkas Tersier agar hemat {skenario_1_hemat_per_hari}.",
@@ -179,20 +294,22 @@ describe("validator isi (K27)", () => {
         ...GOOD.RUNWAY,
         langkah: [{ aksi: "Tunda belanja selama {sisa_hari} hari." }],
       }),
-    ).toContain("langkah.0.aksi: saran tanpa placeholder nominal");
+    ).toContain("langkah: saran tanpa placeholder nominal");
     expect(
       issuesOf("ANALISIS", {
         ...GOOD.ANALISIS,
         rekomendasi: [{ aksi: "Pangkas Tersier {skenario_1_pangkas}." }],
       }),
-    ).toContain("rekomendasi.0.aksi: saran tanpa placeholder nominal");
+    ).toContain("rekomendasi: saran tanpa placeholder nominal");
   });
 
   test("rekomendasi ANALISIS wajib menyebut kategori", () => {
     expect(
       issuesOf("ANALISIS", {
         ...GOOD.ANALISIS,
-        rekomendasi: [{ aksi: "Kurangi jajan agar hemat {skenario_1_hemat_per_hari}." }],
+        rekomendasi: [
+          { aksi: "Kurangi jajan agar hemat {skenario_1_hemat_per_hari}." },
+        ],
       }),
     ).toEqual(["rekomendasi.0.aksi: rekomendasi tanpa nama kategori"]);
     // Placeholder kategori juga diterima.
@@ -200,7 +317,9 @@ describe("validator isi (K27)", () => {
       issuesOf("ANALISIS", {
         ...GOOD.ANALISIS,
         rekomendasi: [
-          { aksi: "Tinjau pos di kategori {pos_1_tier} senilai {pos_1_nominal}." },
+          {
+            aksi: "Tinjau pos di kategori {pos_1_tier} senilai {pos_1_nominal}.",
+          },
         ],
       }),
     ).toEqual([]);
@@ -297,7 +416,6 @@ describe("template mengikuti prinsip yang sama (K27)", () => {
       expect(rendered).not.toMatch(/\{[a-z0-9_]+\}/);
     },
   );
-
 });
 
 describe("baris lama ai_feedbacks (PROMPT_VERSION 2.x)", () => {
@@ -308,6 +426,7 @@ describe("baris lama ai_feedbacks (PROMPT_VERSION 2.x)", () => {
         { ikon: "UANG", teks: "a" },
         { ikon: "UANG", teks: "b" },
         { ikon: "UANG", teks: "c" },
+        { ikon: "UANG", teks: "d" },
       ],
       saran: "Hemat.",
     },
@@ -323,7 +442,7 @@ describe("baris lama ai_feedbacks (PROMPT_VERSION 2.x)", () => {
     RUNWAY: {
       ringkasan: "a",
       penjelasan_risiko: "a",
-      langkah: [{ aksi: "a" }, { aksi: "b" }, { aksi: "c" }],
+      langkah: [{ aksi: "a" }, { aksi: "b" }, { aksi: "c" }, { aksi: "d" }],
     },
   };
 

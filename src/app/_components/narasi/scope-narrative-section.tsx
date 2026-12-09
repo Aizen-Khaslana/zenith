@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircleIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -106,7 +107,17 @@ export function ScopeNarrativeSection<S extends TabScope>({
   const [cooling, setCooling] = useState(
     initial.status === "COOLDOWN" && initial.retryAt !== null,
   );
-  const generate = api.narrative.generate.useMutation();
+  const router = useRouter();
+  // K35: onSuccess di opsi useMutation tetap berjalan walau panel tab sudah
+  // dilepas. router.refresh() memperbarui props `initial` dari server, jadi
+  // panel yang dipasang ulang tidak lagi menampilkan narasi lama.
+  const generate = api.narrative.generate.useMutation({
+    onSuccess: (next) => {
+      const refresh = next.status !== view.status || next.status === "DONE";
+      setView(next as NarrativeView<S>);
+      if (refresh) router.refresh();
+    },
+  });
   const utils = api.useUtils();
 
   // Bila persetujuan dicabut, hasil Gemini diganti template dari server.
@@ -140,11 +151,7 @@ export function ScopeNarrativeSection<S extends TabScope>({
     return () => clearTimeout(timer);
   }, [view.status, view.retryAt]);
 
-  const run = () =>
-    generate.mutate(
-      { directoryId, scope },
-      { onSuccess: (next) => setView(next as NarrativeView<S>) },
-    );
+  const run = () => generate.mutate({ directoryId, scope });
 
   const onClick = () => {
     if (consent !== "GRANTED") {

@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import {
+  AI_BURN_RATE_GUARD,
   AI_CATEGORY_WORDS,
   AI_DAILY_UNIT,
   AI_FORBIDDEN_PHRASES,
@@ -140,7 +141,12 @@ function textFields<S extends AiScope>(
   }
   const o = out as RunwayOutput;
   return [
-    { path: "ringkasan", value: o.ringkasan, max: R.ringkasan, role: "ringkasan" },
+    {
+      path: "ringkasan",
+      value: o.ringkasan,
+      max: R.ringkasan,
+      role: "ringkasan",
+    },
     ...o.langkah.map((l, i) => ({
       path: `langkah.${i}.aksi`,
       value: l.aksi,
@@ -200,6 +206,60 @@ function hasDoubleDailyUnit(value: string): boolean {
   return false;
 }
 
+const DAY_WORD = /^\s+hari\b/i;
+const DOUBLE_DAY_WORD = /^\s+hari\s+hari\b/i;
+
+/**
+ * Masalah satuan setelah placeholder jumlah hari (K25, K34): kata "hari"
+ * wajib tepat satu kali sesudahnya.
+ */
+function dayUnitIssues(value: string): ("hilang" | "ganda")[] {
+  const found = new Set<"hilang" | "ganda">();
+  for (const m of value.matchAll(PLACEHOLDER_PATTERN)) {
+    if (placeholderUnit(m[1]!) !== "HARI") continue;
+    const after = value.slice(m.index + m[0].length);
+    if (!DAY_WORD.test(after)) found.add("hilang");
+    else if (DOUBLE_DAY_WORD.test(after)) found.add("ganda");
+  }
+  return [...found];
+}
+
+/**
+ * Rata-rata harian disebut batas aman (K35): {burn_rate} dan frasa "batas
+ * aman" dalam satu bidang, tanpa membedakan huruf besar kecil.
+ */
+function callsBurnRateSafeLimit(value: string): boolean {
+  const G = AI_BURN_RATE_GUARD;
+  return (
+    placeholdersIn(value).includes(G.placeholder) &&
+    containsPhrase(value, G.frasa)
+  );
+}
+
+function isNominalName(name: string): boolean {
+  return isNominalUnit(placeholderUnit(name));
+}
+
+/**
+ * Wajib nominal per keluaran (K36): rekomendasi ANALISIS dan langkah RUNWAY
+ * cukup memuat placeholder nominal di paling sedikit satu butir, hanya bila
+ * daftar bidang itu menyediakan placeholder nominal.
+ */
+function listNominalIssue(
+  scope: AiScope,
+  fields: readonly TextField[],
+  names: readonly string[],
+): string | null {
+  if (scope === "DASHBOARD") return null;
+  const allowed = allowedPlaceholders(scope, "saran", names);
+  if (!allowed.some(isNominalName)) return null;
+  const items = fields.filter((f) => f.role === "saran");
+  if (items.some((f) => placeholdersIn(f.value).some(isNominalName)))
+    return null;
+  const list = scope === "ANALISIS" ? "rekomendasi" : "langkah";
+  return `${list}: saran tanpa placeholder nominal`;
+}
+
 function isTierPlaceholder(name: string): boolean {
   return name === "tier_terbesar" || name.endsWith("_tier");
 }
@@ -246,6 +306,10 @@ function contentIssues(
     issues.push(`${field.path}: kata status tidak sesuai`);
   if (hasDoubleDailyUnit(field.value))
     issues.push(`${field.path}: satuan harian ganda`);
+  for (const problem of dayUnitIssues(field.value))
+    issues.push(`${field.path}: satuan hari ${problem}`);
+  if (callsBurnRateSafeLimit(field.value))
+    issues.push(`${field.path}: burn rate disebut batas aman`);
   if (field.role === "judul" || field.role === "ringkasan") {
     const lower = field.value.trim().toLowerCase();
     if (P.judulGenerik.some((g) => lower.startsWith(g)))
@@ -260,9 +324,13 @@ function contentIssues(
   }
   if (field.role === "saran") {
     const names = placeholdersIn(field.value);
-    const nominal = (n: string) => isNominalUnit(placeholderUnit(n));
-    // Wajib nominal hanya bila daftar field ini menyediakan placeholder nominal.
-    if (allowed.some(nominal) && !names.some(nominal))
+    // Saran DASHBOARD wajib bernominal per kalimat. Rekomendasi ANALISIS dan
+    // langkah RUNWAY dihitung per keluaran di validateOutput (K36).
+    if (
+      scope === "DASHBOARD" &&
+      allowed.some(isNominalName) &&
+      !names.some(isNominalName)
+    )
       issues.push(`${field.path}: saran tanpa placeholder nominal`);
     if (scope === "ANALISIS") {
       const hasCategory =
@@ -303,7 +371,8 @@ export function validateOutput<S extends AiScope>(
   const issues: string[] = [];
   const names = Object.keys(values);
   const status = values.status_kesehatan?.toLowerCase() ?? null;
-  for (const field of textFields(scope, value)) {
+  const fields = textFields(scope, value);
+  for (const field of fields) {
     const allowed = allowedPlaceholders(scope, field.role, names);
     for (const name of placeholdersIn(field.value)) {
       if (!allowed.includes(name)) {
@@ -326,6 +395,8 @@ export function validateOutput<S extends AiScope>(
       );
     }
   }
+  const listIssue = listNominalIssue(scope, fields, names);
+  if (listIssue) issues.push(listIssue);
   return issues.length === 0 ? { ok: true, value } : { ok: false, issues };
 }
 

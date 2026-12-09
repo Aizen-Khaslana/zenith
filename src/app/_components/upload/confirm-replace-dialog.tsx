@@ -17,7 +17,10 @@ type ConfirmReplaceDialogProps = {
   onConfirm: () => void;
 };
 
-/** Konfirmasi timpa data direktori yang sudah berisi (PRD 5.2 langkah 6). */
+/**
+ * Konfirmasi timpa data direktori yang sudah berisi (PRD 5.2 langkah 6, K7).
+ * Teks mengikuti K32: simulasi dan hasil AI terhapus lewat CASCADE.
+ */
 export function ConfirmReplaceDialog({
   open,
   onOpenChange,
@@ -29,8 +32,9 @@ export function ConfirmReplaceDialog({
         <DialogHeader>
           <DialogTitle>Ganti data direktori?</DialogTitle>
           <DialogDescription>
-            Data transaksi, simulasi, dan ringkasan AI lama pada direktori ini
-            akan diganti dengan data baru.
+            Data transaksi lama pada direktori ini diganti dengan data baru.
+            Simulasi dan ringkasan AI lama dihapus, jadi analisis perlu dibuat
+            ulang setelah data tersimpan.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

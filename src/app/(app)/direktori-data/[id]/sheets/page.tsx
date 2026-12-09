@@ -45,7 +45,7 @@ export default async function EditSheetsPage({ params }: PageProps) {
       />
       <PageHeader
         title={`Edit Sheets: ${detail.directory.name}`}
-        description="Perbarui transaksi, saldo awal, atau ganti tema kartu dataset ini."
+        description="Perbarui transaksi, saldo awal, atau tema kartu direktori ini."
       />
       <SheetsEditor
         today={today}

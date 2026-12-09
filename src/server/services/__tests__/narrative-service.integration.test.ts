@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { eq, getTableColumns } from "drizzle-orm";
 
+import { AI_OUTPUT_LIMITS } from "@/lib/config/constants";
 import { betterAuthSchema, users } from "@/server/db/auth-schema";
 import { insertDirectory, insertUser } from "@/server/db/__tests__/fixtures";
 import { createTestDb, type TestDb } from "@/server/db/__tests__/helpers";
@@ -85,17 +86,28 @@ const GOOD = {
   ANALISIS: {
     ringkasan: "Belanja Primer paling berat dibanding kategori lain.",
     temuan: [
-      { judul: "Primer di atas Tersier", detail: "Kebutuhan pokok lebih besar." },
+      {
+        judul: "Primer di atas Tersier",
+        detail: "Kebutuhan pokok lebih besar.",
+      },
+      {
+        judul: "Sekunder paling ringan",
+        detail: "Belanja Sekunder paling kecil.",
+      },
     ],
     rekomendasi: [
       {
         aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
       },
+      { aksi: "Tunda belanja Sekunder sampai bulan depan." },
     ],
   },
   RUNWAY: {
     ringkasan: "Saldo {saldo_sekarang} perlu dijaga sampai akhir bulan.",
-    langkah: [{ aksi: "Kurangi belanja harian sebesar {kelebihan_per_hari}." }],
+    langkah: [
+      { aksi: "Kurangi belanja harian sebesar {kelebihan_per_hari}." },
+      { aksi: "Catat setiap belanja Tersier sebelum membayar." },
+    ],
   },
 };
 
@@ -266,7 +278,13 @@ describe("terkunci sampai data berubah (K11)", () => {
   test("penjelasan risiko RUNWAY dari server, sama untuk Gemini dan template (K28)", async () => {
     const { user, dir } = await setup();
     const m = mockGemini(() => ok(GOOD.RUNWAY));
-    const before = await getNarrative(t.db, user, dir, "RUNWAY", deps(m.gemini));
+    const before = await getNarrative(
+      t.db,
+      user,
+      dir,
+      "RUNWAY",
+      deps(m.gemini),
+    );
     const after = await generateNarrative(
       t.db,
       user,
@@ -279,7 +297,13 @@ describe("terkunci sampai data berubah (K11)", () => {
     expect(after.riskExplanation).toBeString();
     expect(after.riskExplanation).toBe(before.riskExplanation);
     expect(after.content).not.toHaveProperty("penjelasan_risiko");
-    const dash = await getNarrative(t.db, user, dir, "DASHBOARD", deps(m.gemini));
+    const dash = await getNarrative(
+      t.db,
+      user,
+      dir,
+      "DASHBOARD",
+      deps(m.gemini),
+    );
     expect(dash.riskExplanation).toBeNull();
   });
 
@@ -458,8 +482,9 @@ describe("baris lama PROMPT_VERSION 2.x (Sesi B1)", () => {
       { judul: "a", detail: "a" },
       { judul: "b", detail: "b" },
       { judul: "c", detail: "c" },
+      { judul: "d", detail: "d" },
     ],
-    rekomendasi: [{ aksi: "a" }, { aksi: "b" }, { aksi: "c" }],
+    rekomendasi: [{ aksi: "a" }, { aksi: "b" }, { aksi: "c" }, { aksi: "d" }],
   });
 
   test("baris GEMINI berbentuk lama dengan hash sama tampil sebagai template", async () => {
@@ -470,9 +495,17 @@ describe("baris lama PROMPT_VERSION 2.x (Sesi B1)", () => {
       .update(aiFeedbacks)
       .set({ narrative: OLD_ANALISIS })
       .where(eq(aiFeedbacks.scope, "ANALISIS"));
-    const view = await getNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini));
+    const view = await getNarrative(
+      t.db,
+      user,
+      dir,
+      "ANALISIS",
+      deps(m.gemini),
+    );
     expect(view.source).toBe("TEMPLATE");
-    expect(view.content.temuan.length).toBeLessThanOrEqual(2);
+    expect(view.content.temuan.length).toBeLessThanOrEqual(
+      AI_OUTPUT_LIMITS.ANALISIS.temuanMax,
+    );
     expect(m.calls.length).toBe(1);
   });
 
@@ -493,7 +526,9 @@ describe("baris lama PROMPT_VERSION 2.x (Sesi B1)", () => {
       deps(m.gemini, clock),
     );
     expect(view).toMatchObject({ source: "TEMPLATE", status: "COOLDOWN" });
-    expect(view.content.temuan.length).toBeLessThanOrEqual(2);
+    expect(view.content.temuan.length).toBeLessThanOrEqual(
+      AI_OUTPUT_LIMITS.ANALISIS.temuanMax,
+    );
   });
 
   test("baris lama dengan JSON rusak tidak membuat galat", async () => {
@@ -504,7 +539,13 @@ describe("baris lama PROMPT_VERSION 2.x (Sesi B1)", () => {
       .update(aiFeedbacks)
       .set({ narrative: "{bukan json" })
       .where(eq(aiFeedbacks.scope, "ANALISIS"));
-    const view = await getNarrative(t.db, user, dir, "ANALISIS", deps(m.gemini));
+    const view = await getNarrative(
+      t.db,
+      user,
+      dir,
+      "ANALISIS",
+      deps(m.gemini),
+    );
     expect(view.source).toBe("TEMPLATE");
   });
 });

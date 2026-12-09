@@ -2,7 +2,7 @@ import Image from "next/image";
 
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
-import { HEALTHY_RATIO_PERCENT } from "@/lib/config/constants";
+import { HEALTH_PARAMETER_TEXT } from "@/app/_components/sheets/sheets-notes";
 import {
   MAX_PRIMER_CUT_PERCENT,
   MAX_SEKUNDER_CUT_PERCENT,
@@ -268,7 +268,7 @@ export default async function AboutPage() {
           <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-6">
             <span className="text-sm font-bold text-emerald-700">● Sehat</span>
             <p className="text-base font-bold">
-              Rasio arus kas paling sedikit {HEALTHY_RATIO_PERCENT}%
+              {HEALTH_PARAMETER_TEXT.HEALTHY}
             </p>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Pemasukan cukup untuk menyisihkan sebagian uang.
@@ -278,7 +278,7 @@ export default async function AboutPage() {
           <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-6">
             <span className="text-sm font-bold text-amber-700">● Rawan</span>
             <p className="text-base font-bold">
-              Rasio arus kas 0% sampai di bawah {HEALTHY_RATIO_PERCENT}%
+              {HEALTH_PARAMETER_TEXT.CAUTION}
             </p>
             <p className="text-muted-foreground text-sm leading-relaxed">
               Pengeluaran belum melebihi pemasukan, tetapi sisanya tipis. Tinjau
@@ -302,6 +302,8 @@ export default async function AboutPage() {
             Tampil di samping status bila saldo sudah habis, saldo tersisa
             paling banyak {SEKARAT_BALANCE_PERCENT}% dari total dana masuk
             (saldo awal ditambah pemasukan), atau runway tersisa{" "}
+            {SEKARAT_RUNWAY_DAYS} hari atau kurang. Status tetap mengikuti rasio
+            arus kas, sehingga status Sehat dapat disertai lencana ini.
             {SEKARAT_RUNWAY_DAYS} hari atau kurang. Status tetap mengikuti rasio
             arus kas, sehingga status Sehat dapat disertai lencana ini.
             Prioritaskan kebutuhan pokok bila lencana ini muncul.

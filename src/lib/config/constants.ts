@@ -54,15 +54,35 @@ export const MAX_DIRECTORY_NAME_LENGTH = 100;
 export const MAX_TARGET_TITLE_LENGTH = 60;
 
 // AI (FR-07b)
-/** Batas waktu satu panggilan Gemini dalam milidetik. */
-export const AI_TIMEOUT_MS = 10_000;
+/**
+ * Batas waktu satu panggilan model utama (`AI_MODEL_NAME`) dalam milidetik
+ * (K34): sekitar dua kali p95 panggilan selesai model utama pada uji B1.2
+ * (3,8 sampai 5,9 detik), agar panggilan yang menggantung tidak menghabiskan
+ * anggaran. Panggilan memakai min(nilai ini, sisa anggaran).
+ */
+export const AI_TIMEOUT_UTAMA_MS = 12_000;
+/**
+ * Batas waktu satu panggilan model cadangan (`AI_FALLBACK_MODEL_NAME`) dalam
+ * milidetik (K34): p95 panggilan selesai model cadangan pada uji B1.2 sampai
+ * 25,7 detik. Panggilan memakai min(nilai ini, sisa anggaran).
+ */
+export const AI_TIMEOUT_CADANGAN_MS = 25_000;
 /**
  * Percobaan ulang untuk galat sementara (HTTP 503, 429, 5xx lain, galat
  * jaringan, timeout). Penghitungnya terpisah dari percobaan ulang validasi (K28).
  */
 export const AI_MAX_RETRY = 2;
-/** Anggaran waktu total ringkasan AI dalam milidetik. */
-export const AI_TOTAL_BUDGET_MS = 25_000;
+/**
+ * Anggaran waktu total satu permintaan narasi dalam milidetik (K33), dihitung
+ * dari awal prosedur tRPC: termasuk baca database, semua panggilan, jeda
+ * mundur, dan jitter.
+ */
+export const AI_TOTAL_BUDGET_MS = 40_000;
+/**
+ * Percobaan baru tidak dimulai bila sisa anggaran total kurang dari ini (K33);
+ * permintaan langsung jatuh ke template.
+ */
+export const AI_MIN_ATTEMPT_MS = 5_000;
 /** Percobaan ulang karena keluaran gagal validasi (K13 revisi, K28). */
 export const AI_MAX_VALIDATION_RETRY = 1;
 /**
@@ -94,7 +114,10 @@ export const AI_MODEL_NAME = "gemini-3.5-flash-lite";
 export const AI_FALLBACK_MODEL_NAME = "gemini-3.5-flash";
 /** Suhu sampling Gemini (K13). */
 export const AI_TEMPERATURE = 0.3;
-/** Batas token keluaran Gemini (K13). */
+/**
+ * Batas token keluaran Gemini (K13). Dicek ulang K36: kasus terburuk
+ * ANALISIS sekitar 648 token, dengan margin 50 persen sekitar 972 token.
+ */
 export const AI_MAX_OUTPUT_TOKENS = 1_024;
 /**
  * Tingkat berpikir model seri 3.x (K22). Model 3.x menolak thinkingBudget 0;
@@ -115,7 +138,7 @@ export const AI_COOLDOWN_MS = {
   RUNWAY: 60_000,
 } as const;
 /** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
-export const PROMPT_VERSION = "3.1.0";
+export const PROMPT_VERSION = "3.5.0";
 /** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
 export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 /**
@@ -125,40 +148,43 @@ export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 export const AI_TREND_STABLE_PERCENT = 5;
 /**
  * Batas karakter keluaran setelah placeholder diganti, dan jumlah butir.
- * Jumlah butir dibatasi sejak B1 (K27): DASHBOARD paling banyak 2 poin,
- * ANALISIS ringkasan 1 kalimat dengan paling banyak 2 temuan dan 2
- * rekomendasi, RUNWAY paling banyak 2 langkah.
+ * Jumlah butir dibatasi sejak B1 (K27) dan dilonggarkan K36: DASHBOARD 2
+ * sampai 3 poin, ANALISIS ringkasan 1 sampai 2 kalimat dengan 2 sampai 3
+ * temuan dan rekomendasi, RUNWAY 2 sampai 3 langkah.
  */
 export const AI_OUTPUT_LIMITS = {
   DASHBOARD: {
     judul: 80,
-    poinMin: 1,
-    poinMax: 2,
-    poinTeks: 110,
+    poinMin: 2,
+    poinMax: 3,
+    poinTeks: 140,
     /** Panduan untuk model, bukan batas validasi (K27). */
     poinKata: 12,
-    saran: 120,
+    saran: 160,
   },
   ANALISIS: {
-    ringkasan: 160,
-    ringkasanKalimat: 1,
-    temuanMin: 1,
-    temuanMax: 2,
+    ringkasan: 260,
+    /** Ringkasan 1 sampai sekian kalimat (K36), divalidasi. */
+    ringkasanKalimat: 2,
+    temuanMin: 2,
+    temuanMax: 3,
     temuanJudul: 50,
-    temuanDetail: 140,
-    rekomendasiMin: 1,
-    rekomendasiMax: 2,
-    aksi: 110,
-    /** Panduan untuk model, bukan batas validasi (K24). */
-    aksiKata: 12,
+    temuanDetail: 200,
+    rekomendasiMin: 2,
+    rekomendasiMax: 3,
+    aksi: 160,
+    /** Panduan untuk model, bukan batas validasi (K24, K36). */
+    aksiKata: 18,
   },
   RUNWAY: {
-    ringkasan: 160,
-    langkahMin: 1,
-    langkahMax: 2,
-    aksi: 110,
-    /** Panduan untuk model, bukan batas validasi (K25). */
-    aksiKata: 12,
+    ringkasan: 260,
+    /** Panduan jumlah kalimat ringkasan untuk model, bukan batas validasi (K36). */
+    ringkasanKalimat: 2,
+    langkahMin: 2,
+    langkahMax: 3,
+    aksi: 160,
+    /** Panduan untuk model, bukan batas validasi (K25, K36). */
+    aksiKata: 18,
   },
 } as const;
 /** Perkiraan panjang satu placeholder setelah dirender, untuk panduan prompt (K24). */
@@ -223,11 +249,7 @@ export const AI_FORBIDDEN_PHRASES = {
   sapaan: ["halo", "hai", "selamat"],
   pengisi: ["mari", "berikut", "perlu diketahui"],
   samar: ["kategori utama"],
-  istilahTeknis: [
-    "skenario pangkas",
-    "skenario pemangkasan",
-    "skenario hemat",
-  ],
+  istilahTeknis: ["skenario pangkas", "skenario pemangkasan", "skenario hemat"],
   judulGenerik: [
     "ringkasan keuangan",
     "ringkasan arus kas",
@@ -254,6 +276,25 @@ export const AI_DASHBOARD_SARAN_PLACEHOLDERS = [
   "skenario_n_pangkas",
   "skenario_n_hemat_per_hari",
 ] as const;
+/**
+ * Placeholder total kategori yang tidak ditawarkan di rekomendasi ANALISIS
+ * (K35): total yang sudah dibelanjakan bukan target penghematan. Placeholder
+ * lain di rekomendasi tetap seperti K28, termasuk nama dan nominal pos.
+ */
+export const AI_ANALISIS_REKOMENDASI_TANPA = [
+  "pengeluaran_primer",
+  "pengeluaran_sekunder",
+  "pengeluaran_tersier",
+] as const;
+/**
+ * Penjaga rata-rata harian (K35): satu bidang teks AI gagal validasi bila
+ * memuat placeholder ini dan frasa di bawahnya sekaligus, tanpa membedakan
+ * huruf besar kecil. burn_rate adalah rata-rata pengeluaran, bukan batas aman.
+ */
+export const AI_BURN_RATE_GUARD = {
+  placeholder: "burn_rate",
+  frasa: "batas aman",
+} as const;
 /**
  * Satuan placeholder bernilai harian (K28). Ditempel saat dirender, jadi teks
  * AI tidak boleh menulis salah satu frasa ikutan sesudahnya.

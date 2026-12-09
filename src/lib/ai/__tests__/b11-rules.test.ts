@@ -23,7 +23,7 @@ import { isDailyPlaceholder, placeholderValues } from "../render";
 import { riskExplanation } from "../risk-explanation";
 import { GEMINI_RESPONSE_SCHEMAS, validateOutput } from "../schema";
 import { buildTemplate } from "../template";
-import { conditionInputs, type Condition } from "./fixtures";
+import { conditionInputs, padToMin, type Condition } from "./fixtures";
 
 const CONDITIONS: Condition[] = ["SEHAT", "RAWAN", "KRITIS"];
 
@@ -44,14 +44,20 @@ const BASE = {
   },
   ANALISIS: {
     ringkasan: "Belanja Primer jauh melampaui Sekunder dan Tersier.",
-    temuan: [{ judul: "Primer paling berat", detail: "Kos dan makan mendominasi." }],
+    temuan: [
+      { judul: "Primer paling berat", detail: "Kos dan makan mendominasi." },
+    ],
     rekomendasi: [
-      { aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}." },
+      {
+        aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
+      },
     ],
   },
   RUNWAY: {
     ringkasan: "Dana tidak cukup sampai akhir bulan dengan pola sekarang.",
-    langkah: [{ aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." }],
+    langkah: [
+      { aksi: "Tahan pengeluaran harian di bawah {batas_aman_harian}." },
+    ],
   },
 } as const;
 
@@ -62,7 +68,7 @@ function issues(
 ): string[] {
   const r = validateOutput(
     scope,
-    { ...BASE[scope], ...patch },
+    padToMin({ ...BASE[scope], ...patch }),
     setup(scope, condition).display,
   );
   return r.ok ? [] : r.issues;
@@ -74,34 +80,53 @@ describe("butir 1: placeholder per bidang", () => {
   });
 
   test("RUNWAY: placeholder kartu ditolak di ringkasan, diterima di langkah", () => {
-    for (const name of ["runway_hari", "tanggal_habis", "burn_rate", "tingkat_risiko", "status_runway"]) {
-      expect(issues("RUNWAY", { ringkasan: `Umur dana {${name}} perlu dijaga.` })).toContain(
-        `ringkasan: placeholder tidak dikenal {${name}}`,
-      );
+    for (const name of [
+      "runway_hari",
+      "tanggal_habis",
+      "burn_rate",
+      "tingkat_risiko",
+      "status_runway",
+    ]) {
+      expect(
+        issues("RUNWAY", { ringkasan: `Umur dana {${name}} perlu dijaga.` }),
+      ).toContain(`ringkasan: placeholder tidak dikenal {${name}}`);
     }
     expect(
       issues("RUNWAY", {
-        langkah: [{ aksi: "Turunkan belanja Tersier dari rata-rata {burn_rate}." }],
+        langkah: [
+          { aksi: "Turunkan belanja Tersier dari rata-rata {burn_rate}." },
+        ],
       }),
     ).toEqual([]);
   });
 
   test("DASHBOARD dan ANALISIS: placeholder kartu ditolak di judul, poin, ringkasan, dan temuan", () => {
-    expect(issues("DASHBOARD", { judul: "Saldo {saldo_sekarang} mulai menipis." })).toContain(
-      "judul: placeholder tidak dikenal {saldo_sekarang}",
-    );
     expect(
-      issues("DASHBOARD", { poin: [{ ikon: "UANG", teks: "Rasio bersih {ncf_persen} turun." }] }),
+      issues("DASHBOARD", { judul: "Saldo {saldo_sekarang} mulai menipis." }),
+    ).toContain("judul: placeholder tidak dikenal {saldo_sekarang}");
+    expect(
+      issues("DASHBOARD", {
+        poin: [{ ikon: "UANG", teks: "Rasio bersih {ncf_persen} turun." }],
+      }),
     ).toContain("poin.0.teks: placeholder tidak dikenal {ncf_persen}");
     expect(
-      issues("ANALISIS", { temuan: [{ judul: "Pos teratas", detail: "{pos_1} menyerap {pos_1_nominal}." }] }),
+      issues("ANALISIS", {
+        temuan: [
+          { judul: "Pos teratas", detail: "{pos_1} menyerap {pos_1_nominal}." },
+        ],
+      }),
     ).toEqual([
       "temuan.0.detail: placeholder tidak dikenal {pos_1}",
       "temuan.0.detail: placeholder tidak dikenal {pos_1_nominal}",
     ]);
+    // K35: nama dan nominal pos diterima di rekomendasi ANALISIS.
     expect(
       issues("ANALISIS", {
-        rekomendasi: [{ aksi: "Kurangi belanja Primer di pos {pos_1} sebesar {pos_1_nominal}." }],
+        rekomendasi: [
+          {
+            aksi: "Kurangi belanja Primer di pos {pos_1} sebesar {pos_1_nominal}.",
+          },
+        ],
       }),
     ).toEqual([]);
   });
@@ -112,12 +137,16 @@ describe("butir 1: placeholder per bidang", () => {
       const { payload, display } = setup(scope);
       const message = buildUserMessage(scope, payload);
       const lines = message.split("\n");
-      const start = lines.findIndex((l) => l.startsWith("placeholder per bidang"));
+      const start = lines.findIndex((l) =>
+        l.startsWith("placeholder per bidang"),
+      );
       expect(start).toBeGreaterThan(0);
       const fieldLines = lines.slice(start + 1);
       const names = Object.keys(display);
       for (const line of fieldLines) {
-        const listed = [...line.matchAll(/\{([a-z0-9_]+)\}/g)].map((m) => m[1]!);
+        const listed = [...line.matchAll(/\{([a-z0-9_]+)\}/g)].map(
+          (m) => m[1]!,
+        );
         const label = line.slice(2, line.indexOf(":"));
         const role = /saran|rekomendasi|langkah/.test(label) ? "saran" : "isi";
         expect(listed).toEqual(allowedPlaceholders(scope, role, names));
@@ -134,7 +163,9 @@ describe("butir 2: penjelasan risiko ditulis server", () => {
     const schema = GEMINI_RESPONSE_SCHEMAS.RUNWAY as { properties: object };
     expect(Object.keys(schema.properties)).toEqual(["ringkasan", "langkah"]);
     const { payload } = setup("RUNWAY");
-    expect(buildUserMessage("RUNWAY", payload)).not.toContain("penjelasan_risiko");
+    expect(buildUserMessage("RUNWAY", payload)).not.toContain(
+      "penjelasan_risiko",
+    );
     expect(SYSTEM_INSTRUCTION).not.toContain("penjelasan risiko");
     expect("penjelasan_risiko" in buildTemplate("RUNWAY", payload)).toBe(false);
   });
@@ -162,30 +193,68 @@ describe("butir 2: penjelasan risiko ditulis server", () => {
   );
 
   test("setiap kode alasan menghasilkan kalimat berbeda", () => {
-    const base = { status_runway: "ESTIMASI_RATA_RATA" as const, sisa_hari: 20 };
+    const base = {
+      status_runway: "ESTIMASI_RATA_RATA" as const,
+      sisa_hari: 20,
+    };
     const texts = new Set([
       riskExplanation({ ...base, alasan_risiko: "SALDO_HABIS" }),
       riskExplanation({ ...base, alasan_risiko: "RUNWAY_SANGAT_PENDEK" }),
-      riskExplanation({ ...base, alasan_risiko: "RUNWAY_KURANG_DARI_SISA_HARI" }),
+      riskExplanation({
+        ...base,
+        alasan_risiko: "RUNWAY_KURANG_DARI_SISA_HARI",
+      }),
       riskExplanation({ ...base, alasan_risiko: null }),
-      riskExplanation({ ...base, status_runway: "DATA_TIDAK_CUKUP", alasan_risiko: null }),
+      riskExplanation({
+        ...base,
+        status_runway: "DATA_TIDAK_CUKUP",
+        alasan_risiko: null,
+      }),
     ]);
     expect(texts.size).toBe(5);
-    expect(riskExplanation({ ...base, alasan_risiko: "RUNWAY_KURANG_DARI_SISA_HARI" })).toContain(
-      "20 hari",
-    );
-    expect(riskExplanation({ ...base, alasan_risiko: "RUNWAY_SANGAT_PENDEK" })).toContain(
-      `${RISK_HIGH_RUNWAY_DAYS} hari`,
-    );
+    expect(
+      riskExplanation({
+        ...base,
+        alasan_risiko: "RUNWAY_KURANG_DARI_SISA_HARI",
+      }),
+    ).toContain("20 hari");
+    expect(
+      riskExplanation({ ...base, alasan_risiko: "RUNWAY_SANGAT_PENDEK" }),
+    ).toContain(`${RISK_HIGH_RUNWAY_DAYS} hari`);
   });
 
   test("kode alasan konsisten dengan tingkat risiko engine", () => {
     const cases = [
-      { runwayStatus: "HABIS", runwayDays: 0, currentBalance: -1, remainingDays: 20 },
-      { runwayStatus: "NORMAL", runwayDays: 3, currentBalance: 50_000, remainingDays: 20 },
-      { runwayStatus: "NORMAL", runwayDays: 10, currentBalance: 50_000, remainingDays: 20 },
-      { runwayStatus: "NORMAL", runwayDays: 30, currentBalance: 50_000, remainingDays: 20 },
-      { runwayStatus: "TIDAK_TERHINGGA", runwayDays: null, currentBalance: 50_000, remainingDays: 20 },
+      {
+        runwayStatus: "HABIS",
+        runwayDays: 0,
+        currentBalance: -1,
+        remainingDays: 20,
+      },
+      {
+        runwayStatus: "NORMAL",
+        runwayDays: 3,
+        currentBalance: 50_000,
+        remainingDays: 20,
+      },
+      {
+        runwayStatus: "NORMAL",
+        runwayDays: 10,
+        currentBalance: 50_000,
+        remainingDays: 20,
+      },
+      {
+        runwayStatus: "NORMAL",
+        runwayDays: 30,
+        currentBalance: 50_000,
+        remainingDays: 20,
+      },
+      {
+        runwayStatus: "TIDAK_TERHINGGA",
+        runwayDays: null,
+        currentBalance: 50_000,
+        remainingDays: 20,
+      },
     ] as const;
     const got = cases.map((c) => [computeRiskReason(c), computeRiskLevel(c)]);
     expect(got).toEqual([
@@ -205,49 +274,81 @@ describe("butir 3: kata sebab dilarang", () => {
     ).toContain(`judul: kata sebab "${word}"`);
     expect(
       issues("ANALISIS", {
-        rekomendasi: [{ aksi: `Pangkas Tersier {skenario_1_pangkas} ${word} hemat {skenario_1_hemat_per_hari}.` }],
+        rekomendasi: [
+          {
+            aksi: `Pangkas Tersier {skenario_1_pangkas} ${word} hemat {skenario_1_hemat_per_hari}.`,
+          },
+        ],
       }),
     ).toContain(`rekomendasi.0.aksi: kata sebab "${word}"`);
   });
 
   test("kata yang hanya memuat potongan kata sebab tidak ditolak", () => {
-    expect(issues("RUNWAY", { ringkasan: "Akibatnya dana menipis sebelum akhir bulan." })).toEqual([]);
+    expect(
+      issues("RUNWAY", {
+        ringkasan: "Akibatnya dana menipis sebelum akhir bulan.",
+      }),
+    ).toEqual([]);
   });
 });
 
 describe("butir 4: kata status harus sama dengan status server", () => {
   test("status lain ditolak tanpa membedakan huruf besar kecil", () => {
-    expect(issues("DASHBOARD", { judul: "Arus kas masih sehat bulan ini." })).toEqual([
-      "judul: kata status tidak sesuai",
-    ]);
-    expect(issues("ANALISIS", { ringkasan: "Belanja Primer membuat kondisi KRITIS." })).toEqual([
-      "ringkasan: kata status tidak sesuai",
-    ]);
+    expect(
+      issues("DASHBOARD", { judul: "Arus kas masih sehat bulan ini." }),
+    ).toEqual(["judul: kata status tidak sesuai"]);
+    expect(
+      issues("ANALISIS", {
+        ringkasan: "Belanja Primer membuat kondisi KRITIS.",
+      }),
+    ).toEqual(["ringkasan: kata status tidak sesuai"]);
   });
 
   test("status yang sama dan kata turunan lolos", () => {
-    expect(issues("DASHBOARD", { judul: "Arus kas Rawan, belanja harian perlu ditahan." })).toEqual([]);
-    expect(issues("DASHBOARD", { judul: "Kesehatan arus kas bergantung pada pos kos." })).toEqual([]);
-    expect(issues("DASHBOARD", { judul: "Arus kas sehat dengan sisa cukup." }, "SEHAT")).toEqual([]);
+    expect(
+      issues("DASHBOARD", {
+        judul: "Arus kas Rawan, belanja harian perlu ditahan.",
+      }),
+    ).toEqual([]);
+    expect(
+      issues("DASHBOARD", {
+        judul: "Kesehatan arus kas bergantung pada pos kos.",
+      }),
+    ).toEqual([]);
+    expect(
+      issues(
+        "DASHBOARD",
+        { judul: "Arus kas sehat dengan sisa cukup." },
+        "SEHAT",
+      ),
+    ).toEqual([]);
   });
 });
 
 describe("butir 5: daftar putih saran DASHBOARD", () => {
   test("nominal pos dan total ditolak sebagai target", () => {
     expect(
-      issues("DASHBOARD", { saran: "Kurangi belanja {pos_1} sebesar {pos_1_nominal}." }),
+      issues("DASHBOARD", {
+        saran: "Kurangi belanja {pos_1} sebesar {pos_1_nominal}.",
+      }),
     ).toEqual([
       "saran: placeholder tidak dikenal {pos_1}",
       "saran: placeholder tidak dikenal {pos_1_nominal}",
     ]);
     expect(
-      issues("DASHBOARD", { saran: "Tekan pengeluaran di bawah {total_pengeluaran}." }),
+      issues("DASHBOARD", {
+        saran: "Tekan pengeluaran di bawah {total_pengeluaran}.",
+      }),
     ).toContain("saran: placeholder tidak dikenal {total_pengeluaran}");
   });
 
   test("saat saldo habis, skenario hemat menjadi satu-satunya target nominal", () => {
     const { display } = setup("DASHBOARD", "KRITIS");
-    const allowed = allowedPlaceholders("DASHBOARD", "saran", Object.keys(display));
+    const allowed = allowedPlaceholders(
+      "DASHBOARD",
+      "saran",
+      Object.keys(display),
+    );
     expect(allowed).toEqual([
       "skenario_1_pangkas",
       "skenario_1_hemat_per_hari",
@@ -257,7 +358,10 @@ describe("butir 5: daftar putih saran DASHBOARD", () => {
     expect(
       issues(
         "DASHBOARD",
-        { saran: "Pangkas belanja Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}." },
+        {
+          saran:
+            "Pangkas belanja Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
+        },
         "KRITIS",
       ),
     ).toEqual([]);
@@ -267,8 +371,11 @@ describe("butir 5: daftar putih saran DASHBOARD", () => {
     expect(
       validateOutput(
         "DASHBOARD",
-        { ...BASE.DASHBOARD, saran: "Catat setiap pengeluaran baru sebelum berbelanja lagi." },
-        { status_kesehatan: "Kritis", pos_1: "Kos" },
+        padToMin({
+          ...BASE.DASHBOARD,
+          saran: "Catat setiap pengeluaran baru sebelum berbelanja lagi.",
+        }),
+        { status_kesehatan: "Kritis", pos_1: "Kos", arah_tren: "naik" },
       ),
     ).toMatchObject({ ok: true });
   });
@@ -295,10 +402,16 @@ describe("butir 6: satuan harian", () => {
   });
 
   test.each(AI_DAILY_UNIT.ikutanTerlarang.map((u) => [u]))(
-    "satuan ganda \"%s\" ditolak",
+    'satuan ganda "%s" ditolak',
     (unit) => {
       expect(
-        issues("RUNWAY", { langkah: [{ aksi: `Tahan belanja harian di bawah {batas_aman_harian} ${unit}.` }] }),
+        issues("RUNWAY", {
+          langkah: [
+            {
+              aksi: `Tahan belanja harian di bawah {batas_aman_harian} ${unit}.`,
+            },
+          ],
+        }),
       ).toContain("langkah.0.aksi: satuan harian ganda");
     },
   );

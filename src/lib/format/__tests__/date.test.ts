@@ -4,6 +4,7 @@ import {
   formatDateRange,
   formatLongDate,
   formatMonthYear,
+  formatCompactDate,
   formatShortDate,
 } from "../date";
 
@@ -94,5 +95,19 @@ describe("formatMonthYear (KD-11)", () => {
     expect(() => formatMonthYear("2026-13")).toThrow(RangeError);
     expect(() => formatMonthYear("2026-11-01")).toThrow(RangeError);
     expect(() => formatMonthYear("")).toThrow(RangeError);
+  });
+});
+
+describe("formatCompactDate (KD-22)", () => {
+  test("tanggal sah menjadi hari, bulan singkat, dan tahun", () => {
+    expect(formatCompactDate("2026-11-01")).toBe("1 Nov 2026");
+    expect(formatCompactDate("2026-12-09")).toBe("9 Des 2026");
+    expect(formatCompactDate("2024-02-29")).toBe("29 Feb 2024");
+  });
+
+  test("teks kosong atau tanggal tidak sah menjadi null", () => {
+    expect(formatCompactDate("")).toBeNull();
+    expect(formatCompactDate("2026-02-30")).toBeNull();
+    expect(formatCompactDate("11/01/2026")).toBeNull();
   });
 });

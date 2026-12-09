@@ -24,12 +24,14 @@ const LAMPIRAN_C = {
   MAX_DIRECTORIES_PER_USER: 10,
   MAX_DIRECTORY_NAME_LENGTH: 100,
   MAX_TARGET_TITLE_LENGTH: 60,
-  AI_TIMEOUT_MS: 10_000,
   AI_MAX_RETRY: 2,
   // K28 (B1.1): 1 panggilan awal + 2 ulang galat sementara + 1 ulang validasi.
   AI_MAX_CALLS_PER_REQUEST: 4,
   AI_MAX_VALIDATION_RETRY: 1,
-  AI_TOTAL_BUDGET_MS: 25_000,
+  // K33: dihitung dari awal permintaan.
+  AI_TOTAL_BUDGET_MS: 40_000,
+  // K33: sisa anggaran minimum untuk memulai percobaan baru.
+  AI_MIN_ATTEMPT_MS: 5_000,
   AI_MAX_LABELS: 5,
   AI_LABEL_MAX_CHARS: 40,
   ENGINE_VERSION: "1.1.0",
@@ -39,6 +41,9 @@ const LAMPIRAN_C = {
 // Pengecualian: konstanta di luar Lampiran C yang disetujui pemilik produk.
 // Tambah di sini hanya dengan kode keputusan pada PRD Bagian 10.3.
 const EXCEPTIONS = {
+  // K34 (B1.3): AI_TIMEOUT_MS Lampiran C diganti timeout per model.
+  AI_TIMEOUT_UTAMA_MS: 12_000,
+  AI_TIMEOUT_CADANGAN_MS: 25_000,
   // K-75: panjang maksimal file_name pada PRD 6.1.
   MAX_FILE_NAME_LENGTH: 100,
   // docs/KEPUTUSAN.md K11 sampai K15, K22, dan K24 (Sesi A, mengalahkan PRD).
@@ -50,36 +55,39 @@ const EXCEPTIONS = {
   AI_THINKING_LEVEL: "minimal",
   AI_RETRY_BACKOFF_MS: 1_000,
   AI_COOLDOWN_MS: { DASHBOARD: 300_000, ANALISIS: 60_000, RUNWAY: 60_000 },
-  PROMPT_VERSION: "3.1.0",
+  // K36 (B1.5): jumlah dan panjang keluaran AI dilonggarkan.
+  PROMPT_VERSION: "3.5.0",
   AI_SAVING_CUT_PERCENTS: [25, 50],
   AI_TREND_STABLE_PERCENT: 5,
+  // K36 (B1.5): jumlah butir 2 sampai 3 dan batas panjang dilonggarkan.
   AI_OUTPUT_LIMITS: {
     DASHBOARD: {
       judul: 80,
-      poinMin: 1,
-      poinMax: 2,
-      poinTeks: 110,
+      poinMin: 2,
+      poinMax: 3,
+      poinTeks: 140,
       poinKata: 12,
-      saran: 120,
+      saran: 160,
     },
     ANALISIS: {
-      ringkasan: 160,
-      ringkasanKalimat: 1,
-      temuanMin: 1,
-      temuanMax: 2,
+      ringkasan: 260,
+      ringkasanKalimat: 2,
+      temuanMin: 2,
+      temuanMax: 3,
       temuanJudul: 50,
-      temuanDetail: 140,
-      rekomendasiMin: 1,
-      rekomendasiMax: 2,
-      aksi: 110,
-      aksiKata: 12,
+      temuanDetail: 200,
+      rekomendasiMin: 2,
+      rekomendasiMax: 3,
+      aksi: 160,
+      aksiKata: 18,
     },
     RUNWAY: {
-      ringkasan: 160,
-      langkahMin: 1,
-      langkahMax: 2,
-      aksi: 110,
-      aksiKata: 12,
+      ringkasan: 260,
+      ringkasanKalimat: 2,
+      langkahMin: 2,
+      langkahMax: 3,
+      aksi: 160,
+      aksiKata: 18,
     },
   },
   RISK_HIGH_RUNWAY_DAYS: 7,
@@ -128,7 +136,11 @@ const EXCEPTIONS = {
     sapaan: ["halo", "hai", "selamat"],
     pengisi: ["mari", "berikut", "perlu diketahui"],
     samar: ["kategori utama"],
-    istilahTeknis: ["skenario pangkas", "skenario pemangkasan", "skenario hemat"],
+    istilahTeknis: [
+      "skenario pangkas",
+      "skenario pemangkasan",
+      "skenario hemat",
+    ],
     judulGenerik: [
       "ringkasan keuangan",
       "ringkasan arus kas",
@@ -145,9 +157,21 @@ const EXCEPTIONS = {
     "skenario_n_pangkas",
     "skenario_n_hemat_per_hari",
   ],
+  AI_ANALISIS_REKOMENDASI_TANPA: [
+    "pengeluaran_primer",
+    "pengeluaran_sekunder",
+    "pengeluaran_tersier",
+  ],
+  AI_BURN_RATE_GUARD: { placeholder: "burn_rate", frasa: "batas aman" },
   AI_DAILY_UNIT: {
     akhiran: "per hari",
-    ikutanTerlarang: ["per hari", "sehari", "tiap hari", "setiap hari", "/hari"],
+    ikutanTerlarang: [
+      "per hari",
+      "sehari",
+      "tiap hari",
+      "setiap hari",
+      "/hari",
+    ],
   },
   AI_FREQUENT_MIN_COUNT: 2,
   AI_CATEGORY_WORDS: ["primer", "sekunder", "tersier"],

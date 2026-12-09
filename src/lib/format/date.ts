@@ -49,6 +49,19 @@ export function formatMonthYear(value: string): string {
   return `${MONTH_NAMES[month - 1]} ${match[1]}`;
 }
 
+/**
+ * Tanggal ringkas "1 Nov 2026" untuk keterangan di samping input tanggal
+ * bawaan browser (KD-22). Teks yang bukan tanggal sah menjadi null.
+ */
+export function formatCompactDate(value: string): string | null {
+  try {
+    const { year, month, day } = parseIsoDate(value);
+    return `${day} ${SHORT_MONTH_NAMES[month - 1]} ${year}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Label sumbu grafik, contoh "1 Nov". */
 export function formatShortDate(value: string): string {
   const { month, day } = parseIsoDate(value);
