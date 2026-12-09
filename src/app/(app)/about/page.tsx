@@ -18,7 +18,7 @@ const TEAM_MEMBERS = [
     nim: "2404903",
     role: "Developer",
     program: "Rekayasa Perangkat Lunak",
-    photo: "/zaidan.jpeg",
+    photo: "/zaidan.png",
     githubUrl: "https://github.com/muzaaja",
     instagramUrl: "https://www.instagram.com/maujaii",
   },
@@ -27,7 +27,7 @@ const TEAM_MEMBERS = [
     nim: "2403342",
     role: "Developer",
     program: "Rekayasa Perangkat Lunak",
-    photo: "/zaky.jpeg",
+    photo: "/zaky.png",
     githubUrl: "https://github.com/Aizen-Khaslana",
     instagramUrl: "https://www.instagram.com/aizen_kaslana",
   },
@@ -36,7 +36,7 @@ const TEAM_MEMBERS = [
     nim: "2402784",
     role: "Developer",
     program: "Rekayasa Perangkat Lunak",
-    photo: "/ikshan.jpeg",
+    photo: "/ikshan.png",
     githubUrl: "https://github.com/kyz-prjkt",
     instagramUrl: "https://www.instagram.com/ikshanmuhamad_",
   },
@@ -49,7 +49,7 @@ const LECTURER = {
   role: "Dosen Pembimbing Proyek Zenith",
   description:
     "Memberikan bimbingan akademik dan meninjau metodologi pengembangan. Memvalidasi sistem Zenith agar sesuai dengan tujuan proyek.",
-  photo: "/pak asriadi.jpeg",
+  photo: "/pak asriadi.png",
 } as const;
 
 export default async function AboutPage() {
