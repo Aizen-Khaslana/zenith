@@ -90,7 +90,9 @@ export function computeReverseSimulation(
 
   if (tersierMaxCut >= dailyGap) {
     const tersierCutPercent =
-      tersierDaily > 0 ? Math.min(100, Math.ceil((dailyGap / tersierDaily) * 100)) : 0;
+      tersierDaily > 0
+        ? Math.min(100, Math.ceil((dailyGap / tersierDaily) * 100))
+        : 0;
     return {
       verdict: "PERLU_HEMAT",
       need,

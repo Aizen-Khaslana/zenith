@@ -22,7 +22,11 @@ export default async function AppGroupLayout({
   return (
     <BreadcrumbProvider>
       <ActiveDirectoryProvider>
-        <AppLayout user={user} hasDataset={hasDataset} defaultOpen={defaultOpen}>
+        <AppLayout
+          user={user}
+          hasDataset={hasDataset}
+          defaultOpen={defaultOpen}
+        >
           {children}
         </AppLayout>
         <Toaster position="top-right" />

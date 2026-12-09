@@ -270,9 +270,7 @@ function makeView<S extends AiScope>(
     source: args.source,
     content: renderContent(args.raw, ctx.display),
     riskExplanation:
-      scope === "RUNWAY"
-        ? riskExplanation(ctx.payload as RunwayPayload)
-        : null,
+      scope === "RUNWAY" ? riskExplanation(ctx.payload as RunwayPayload) : null,
     status: args.status,
     retryAt: args.retryAt ?? null,
     lastFailed: args.lastFailed ?? false,

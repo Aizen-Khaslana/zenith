@@ -176,9 +176,7 @@ export async function renameUserDirectory(
   const [updated] = await db
     .update(directories)
     .set({ name: parsed.data, updatedAt: new Date() })
-    .where(
-      and(eq(directories.id, directoryId), eq(directories.userId, userId)),
-    )
+    .where(and(eq(directories.id, directoryId), eq(directories.userId, userId)))
     .returning();
   return updated!;
 }

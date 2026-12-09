@@ -24,7 +24,7 @@ export function NavUser({ user }: { user: AppUser }) {
               // Tanpa tooltip: tombol ini sudah menjadi pemicu dropdown, dan
               // dua pemicu pada satu elemen dapat menghalangi menu terbuka.
               aria-label={`Menu pengguna, ${user.name}`}
-              className="bg-sidebar-accent/45 border-sidebar-border/80 hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent h-auto flex-col items-start gap-1 rounded-xl border px-3.5 py-2.5 transition group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center"
+              className="bg-sidebar-accent/45 border-sidebar-border/80 hover:bg-sidebar-accent data-popup-open:bg-sidebar-accent h-auto flex-col items-start gap-1 rounded-xl border px-3.5 py-2.5 transition group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0"
             >
               <UserIcon
                 aria-hidden="true"

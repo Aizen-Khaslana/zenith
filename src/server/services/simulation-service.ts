@@ -54,7 +54,10 @@ export async function saveSimulationForDirectory(
       .select()
       .from(simulations)
       .where(
-        and(eq(simulations.id, simulationId), eq(simulations.batchId, batch.id)),
+        and(
+          eq(simulations.id, simulationId),
+          eq(simulations.batchId, batch.id),
+        ),
       )
       .get();
     if (!existing) {
@@ -73,7 +76,10 @@ export async function saveSimulationForDirectory(
         updatedAt: new Date(),
       })
       .where(
-        and(eq(simulations.id, simulationId), eq(simulations.batchId, batch.id)),
+        and(
+          eq(simulations.id, simulationId),
+          eq(simulations.batchId, batch.id),
+        ),
       )
       .returning();
     savedRow = updated!;

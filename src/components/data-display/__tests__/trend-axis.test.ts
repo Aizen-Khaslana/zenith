@@ -36,10 +36,7 @@ describe("computeTrendAxis (KD-4)", () => {
   });
 
   test("garis tren dan batas aman selalu terlihat utuh", () => {
-    const days = [
-      ...Array.from({ length: 29 }, () => 40_000),
-      2_000_000,
-    ];
+    const days = [...Array.from({ length: 29 }, () => 40_000), 2_000_000];
     const axis = computeTrendAxis(days, [150_000, 21_516]);
     expect(axis.max).toBeGreaterThanOrEqual(150_000);
   });
@@ -55,7 +52,10 @@ describe("computeTrendAxis (KD-4)", () => {
             ? 1_000
             : 1;
         const shown = Number(
-          text.replace(/^Rp/, "").replace(/(jt|rb)$/, "").replace(",", "."),
+          text
+            .replace(/^Rp/, "")
+            .replace(/(jt|rb)$/, "")
+            .replace(",", "."),
         );
         expect(Math.round(shown * unit)).toBe(tick);
       }

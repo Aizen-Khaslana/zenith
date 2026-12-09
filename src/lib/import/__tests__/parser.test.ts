@@ -25,7 +25,10 @@ const HEADERS = [
 function xlsxFile(sheet: XLSX.WorkSheet): File {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheet, "Transaksi");
-  const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  const buf = XLSX.write(wb, {
+    type: "array",
+    bookType: "xlsx",
+  }) as ArrayBuffer;
   return new File([buf], "data.xlsx");
 }
 

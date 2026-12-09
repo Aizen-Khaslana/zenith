@@ -90,9 +90,7 @@ export function MonthlyRecapTeaser({
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {monthLabel
-                ? `Bedah Keuangan ${monthLabel}`
-                : "Bedah Keuangan"}
+              {monthLabel ? `Bedah Keuangan ${monthLabel}` : "Bedah Keuangan"}
             </DialogTitle>
             <DialogDescription>
               Ringkasan 4 poin utama untuk mengendalikan arus kas bulan

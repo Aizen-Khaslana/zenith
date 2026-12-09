@@ -81,9 +81,9 @@ describe("applyNominalEdit", () => {
   });
 
   test("nol di depan dihapus, nol tunggal tetap", () => {
-    expect(applyNominalEdit({ raw: "0", caret: 1, previous: "" })?.display).toBe(
-      "0",
-    );
+    expect(
+      applyNominalEdit({ raw: "0", caret: 1, previous: "" })?.display,
+    ).toBe("0");
     const r = applyNominalEdit({ raw: "05", caret: 2, previous: "0" });
     expect(r?.display).toBe("5");
     expect(r?.caret).toBe(1);

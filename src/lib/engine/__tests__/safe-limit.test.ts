@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { computeRemainingDays, computeSafeLimit, heaviestTier } from "../safe-limit";
+import {
+  computeRemainingDays,
+  computeSafeLimit,
+  heaviestTier,
+} from "../safe-limit";
 
 // H_sisa dan kategori terbebani (PRD 7.6, isu 5, PRD Bagian 9).
 describe("computeRemainingDays", () => {
@@ -29,7 +33,11 @@ describe("computeSafeLimit", () => {
         expenseSekunder: 215_000,
         expenseTersier: 659_000,
       }),
-    ).toEqual({ dailyLimit: 19_774, remainingDays: 31, burdenedTier: "TERSIER" });
+    ).toEqual({
+      dailyLimit: 19_774,
+      remainingDays: 31,
+      burdenedTier: "TERSIER",
+    });
   });
 
   test("S_now <= 0 tidak menghasilkan batas aman", () => {

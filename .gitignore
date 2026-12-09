@@ -47,3 +47,4 @@ yarn-error.log*
 
 # agent skills (local guidance)
 .agents/
+.env*

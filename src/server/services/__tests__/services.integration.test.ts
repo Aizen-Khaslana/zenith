@@ -60,13 +60,20 @@ describe("batas direktori (AC-01.11, audit 2.9)", () => {
     for (let i = 0; i < MAX_DIRECTORIES_PER_USER; i++) {
       await createUserDirectory(t.db, user, `Dir ${i + 1}`);
     }
-    expect(await errorOf(() => createUserDirectory(t.db, user, "Lebih"))).toEqual({
+    expect(
+      await errorOf(() => createUserDirectory(t.db, user, "Lebih")),
+    ).toEqual({
       code: "TOO_MANY_REQUESTS",
       message: DIRECTORY_LIMIT_MESSAGE,
     });
     expect(
       await errorOf(() =>
-        saveDatasetForUser(t.db, user, { directoryName: "Baru", payload }, "2026-12-08"),
+        saveDatasetForUser(
+          t.db,
+          user,
+          { directoryName: "Baru", payload },
+          "2026-12-08",
+        ),
       ),
     ).toEqual({ code: "TOO_MANY_REQUESTS", message: DIRECTORY_LIMIT_MESSAGE });
   });

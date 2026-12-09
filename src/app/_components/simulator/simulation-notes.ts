@@ -78,7 +78,11 @@ export function formatDailySaving(value: number): string {
 }
 
 /** Posisi slider: nilai di luar rentang ditaruh di ujung, nilai kotak tetap (T6). */
-export function sliderPosition(value: number, min: number, max: number): number {
+export function sliderPosition(
+  value: number,
+  min: number,
+  max: number,
+): number {
   if (!Number.isFinite(value)) return min;
   return Math.min(max, Math.max(min, value));
 }

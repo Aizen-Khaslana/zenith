@@ -29,8 +29,18 @@ describe("computeRegression", () => {
   test("DATA_TIDAK_CUKUP saat hari pengeluaran unik < 3", () => {
     const reg = computeRegression({
       transactions: [
-        { date: "2026-11-01", amount: 10_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
-        { date: "2026-11-02", amount: 20_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
+        {
+          date: "2026-11-01",
+          amount: 10_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
+        {
+          date: "2026-11-02",
+          amount: 20_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
       ],
       periodStart: "2026-11-01",
       periodEnd: "2026-11-02",
@@ -49,9 +59,24 @@ describe("computeRegression", () => {
   test("SUDAH_HABIS saat currentBalance <= 0 dan activeDayCount >= 3", () => {
     const reg = computeRegression({
       transactions: [
-        { date: "2026-11-01", amount: 10_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
-        { date: "2026-11-02", amount: 20_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
-        { date: "2026-11-03", amount: 30_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
+        {
+          date: "2026-11-01",
+          amount: 10_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
+        {
+          date: "2026-11-02",
+          amount: 20_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
+        {
+          date: "2026-11-03",
+          amount: 30_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
       ],
       periodStart: "2026-11-01",
       periodEnd: "2026-11-03",
@@ -67,9 +92,24 @@ describe("computeRegression", () => {
   test("TIDAK_HABIS saat saldo sangat besar melampaui horizon 365 hari", () => {
     const reg = computeRegression({
       transactions: [
-        { date: "2026-11-01", amount: 10_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
-        { date: "2026-11-02", amount: 10_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
-        { date: "2026-11-03", amount: 10_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
+        {
+          date: "2026-11-01",
+          amount: 10_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
+        {
+          date: "2026-11-02",
+          amount: 10_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
+        {
+          date: "2026-11-03",
+          amount: 10_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
       ],
       periodStart: "2026-11-01",
       periodEnd: "2026-11-03",
@@ -113,7 +153,12 @@ describe("computeRegression", () => {
   test("SUDAH_HABIS dinilai sebelum DATA_TIDAK_CUKUP (PRD 7.4)", () => {
     const reg = computeRegression({
       transactions: [
-        { date: "2026-11-01", amount: 10_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
+        {
+          date: "2026-11-01",
+          amount: 10_000,
+          type: "PENGELUARAN",
+          expense_tier: "PRIMER",
+        },
       ],
       periodStart: "2026-11-01",
       periodEnd: "2026-11-01",

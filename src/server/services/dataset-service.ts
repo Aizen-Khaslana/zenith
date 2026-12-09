@@ -23,7 +23,6 @@ import {
   transactions,
 } from "@/server/db/schema";
 
-
 const TRANSACTION_INSERT_CHUNK = 100;
 
 export type SaveDatasetInput = {
@@ -44,7 +43,8 @@ export async function saveDatasetForUser(
   if (!parsed.success) {
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message: "Data transaksi belum valid. Periksa kembali baris yang ditandai.",
+      message:
+        "Data transaksi belum valid. Periksa kembali baris yang ditandai.",
       cause: parsed.error,
     });
   }
@@ -69,7 +69,10 @@ export async function saveDatasetForUser(
             .update(directories)
             .set({ name: nameParsed.data, updatedAt: new Date() })
             .where(
-              and(eq(directories.id, targetDirId), eq(directories.userId, userId)),
+              and(
+                eq(directories.id, targetDirId),
+                eq(directories.userId, userId),
+              ),
             );
         }
       } else {
@@ -77,7 +80,10 @@ export async function saveDatasetForUser(
           .update(directories)
           .set({ updatedAt: new Date() })
           .where(
-            and(eq(directories.id, targetDirId), eq(directories.userId, userId)),
+            and(
+              eq(directories.id, targetDirId),
+              eq(directories.userId, userId),
+            ),
           );
       }
       // Hapus batch lama bila ada (ON DELETE CASCADE membersihkan anak-anaknya).
@@ -132,7 +138,11 @@ export async function saveDatasetForUser(
 
     const batchId = batch!.id;
 
-    for (let i = 0; i < data.transactions.length; i += TRANSACTION_INSERT_CHUNK) {
+    for (
+      let i = 0;
+      i < data.transactions.length;
+      i += TRANSACTION_INSERT_CHUNK
+    ) {
       const chunk = data.transactions.slice(i, i + TRANSACTION_INSERT_CHUNK);
       await tx.insert(transactions).values(
         chunk.map((row, idx) => ({

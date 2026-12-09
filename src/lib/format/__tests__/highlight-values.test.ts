@@ -53,9 +53,7 @@ describe("splitHighlightedValues", () => {
 
   test("teks tanpa nilai tetap satu segmen biasa", () => {
     const text = "Saldo cukup untuk 7,7 hari sampai 14 November 2026.";
-    expect(splitHighlightedValues(text)).toEqual([
-      { text, highlight: false },
-    ]);
+    expect(splitHighlightedValues(text)).toEqual([{ text, highlight: false }]);
   });
 
   test("teks dari template", () => {
@@ -85,7 +83,9 @@ describe("splitHighlightedValues", () => {
 
   test("hari, tanggal, dan angka lain tidak disorot", () => {
     expect(
-      highlighted("Dalam 30 hari, 12 transaksi, sejak 2026-11-01, sekitar 7,7 hari."),
+      highlighted(
+        "Dalam 30 hari, 12 transaksi, sejak 2026-11-01, sekitar 7,7 hari.",
+      ),
     ).toEqual([]);
   });
 });

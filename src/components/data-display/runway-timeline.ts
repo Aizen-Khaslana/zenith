@@ -81,7 +81,9 @@ export function canAlignTimelineLabels(
 }
 
 /** Perataan label: titik di 0% rata kiri, di 100% rata kanan, lainnya tengah. */
-export function timelineLabelAlign(percent: number): "start" | "center" | "end" {
+export function timelineLabelAlign(
+  percent: number,
+): "start" | "center" | "end" {
   if (percent <= 0) return "start";
   if (percent >= PERCENT) return "end";
   return "center";

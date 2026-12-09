@@ -77,13 +77,19 @@ describe("buildRunwayTimeline", () => {
 describe("perataan label garis waktu (KD-9)", () => {
   test("label sejajar titik bila jarak antartitik cukup", () => {
     expect(
-      canAlignTimelineLabels([{ percent: 0 }, { percent: 50 }, { percent: 100 }], 30),
+      canAlignTimelineLabels(
+        [{ percent: 0 }, { percent: 50 }, { percent: 100 }],
+        30,
+      ),
     ).toBe(true);
   });
 
   test("titik terlalu rapat kembali ke daftar", () => {
     expect(
-      canAlignTimelineLabels([{ percent: 0 }, { percent: 90 }, { percent: 100 }], 30),
+      canAlignTimelineLabels(
+        [{ percent: 0 }, { percent: 90 }, { percent: 100 }],
+        30,
+      ),
     ).toBe(false);
     expect(canAlignTimelineLabels([{ percent: 0 }], 30)).toBe(false);
   });

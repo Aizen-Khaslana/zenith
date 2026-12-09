@@ -23,7 +23,11 @@ describe("simulation-notes", () => {
   });
 
   test("matriks pesan kelayakan KD-3: status × kelayakan", () => {
-    for (const verdict of ["REALISTIS", "PERLU_HEMAT", "TIDAK_REALISTIS"] as const) {
+    for (const verdict of [
+      "REALISTIS",
+      "PERLU_HEMAT",
+      "TIDAK_REALISTIS",
+    ] as const) {
       expect(feasibilityNote("HEALTHY", verdict)).toBeNull();
     }
     expect(feasibilityNote("CAUTION", "REALISTIS")).toBe(
@@ -44,7 +48,9 @@ describe("simulation-notes", () => {
 
   test("pesan realistis tidak menyuruh menunda, pesan tidak realistis tidak menyebut realistis", () => {
     for (const status of ["CAUTION", "CRITICAL"] as const) {
-      expect(feasibilityNote(status, "REALISTIS")).toStartWith("Target realistis");
+      expect(feasibilityNote(status, "REALISTIS")).toStartWith(
+        "Target realistis",
+      );
       expect(feasibilityNote(status, "TIDAK_REALISTIS")).not.toContain(
         "realistis",
       );
@@ -103,6 +109,8 @@ describe("batas nominal Simulasi (B2.1 T6)", () => {
     expect(result.verdict).toBe("TIDAK_REALISTIS");
     expect(() => formatRupiah(result.extraIncomeTotal)).not.toThrow();
     expect(() => formatRupiah(result.extraIncomePerDay)).not.toThrow();
-    expect(() => formatRupiah(Math.ceil(result.requiredDailySaving))).not.toThrow();
+    expect(() =>
+      formatRupiah(Math.ceil(result.requiredDailySaving)),
+    ).not.toThrow();
   });
 });

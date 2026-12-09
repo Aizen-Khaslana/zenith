@@ -93,30 +93,33 @@ export function AllocationChart({
         </div>
         <div className="flex flex-col gap-1">
           <p className="text-muted-foreground text-sm">Total</p>
-          <Rupiah value={total} className="text-2xl font-semibold tabular-nums" />
+          <Rupiah
+            value={total}
+            className="text-2xl font-semibold tabular-nums"
+          />
           <p className="text-muted-foreground text-sm">3 kategori</p>
         </div>
       </div>
       {showLegend ? (
-      <ul className="flex flex-col gap-3">
-        {slices.map((s) => (
-          <li
-            key={s.tier}
-            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm"
-          >
-            <span className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={cn("size-2.5 rounded-full", TIER_BG[s.tier])}
-              />
-              {s.label}
-            </span>
-            <span className="tabular-nums">
-              <Rupiah value={s.amount} /> · {formatPercent(s.percent)}
-            </span>
-          </li>
-        ))}
-      </ul>
+        <ul className="flex flex-col gap-3">
+          {slices.map((s) => (
+            <li
+              key={s.tier}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm"
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={cn("size-2.5 rounded-full", TIER_BG[s.tier])}
+                />
+                {s.label}
+              </span>
+              <span className="tabular-nums">
+                <Rupiah value={s.amount} /> · {formatPercent(s.percent)}
+              </span>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

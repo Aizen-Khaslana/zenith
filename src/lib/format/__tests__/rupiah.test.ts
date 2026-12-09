@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  formatRupiah,
-  formatRupiahAxis,
-  formatRupiahCompact,
-} from "../rupiah";
+import { formatRupiah, formatRupiahAxis, formatRupiahCompact } from "../rupiah";
 
 // PRD 5.1: format Rp1.337.000, negatif -Rp300.000. Pembulatan oleh pemanggil (7.8).
 describe("formatRupiah", () => {
