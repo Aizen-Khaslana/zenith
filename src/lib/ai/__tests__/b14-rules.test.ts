@@ -12,7 +12,7 @@ import { allowedPlaceholders, buildUserMessage } from "../prompt";
 import { placeholderValues } from "../render";
 import { validateOutput } from "../schema";
 import { buildTemplate } from "../template";
-import { conditionInputs, type Condition } from "./fixtures";
+import { conditionInputs, padToMin, type Condition } from "./fixtures";
 
 const CONDITIONS: Condition[] = ["SEHAT", "RAWAN", "KRITIS"];
 
@@ -57,7 +57,7 @@ function issues(
 ): string[] {
   const r = validateOutput(
     scope,
-    { ...BASE[scope], ...patch },
+    padToMin({ ...BASE[scope], ...patch }),
     setup(scope, condition).display,
   );
   return r.ok ? [] : r.issues;
@@ -66,8 +66,8 @@ function issues(
 const rekomendasi = (aksi: string) => ({ rekomendasi: [{ aksi }] });
 const langkah = (aksi: string) => ({ langkah: [{ aksi }] });
 
-test("PROMPT_VERSION 3.4.0", () => {
-  expect(PROMPT_VERSION).toBe("3.4.0");
+test("PROMPT_VERSION 3.5.0 (K36)", () => {
+  expect(PROMPT_VERSION).toBe("3.5.0");
 });
 
 describe("butir 4: rekomendasi ANALISIS tanpa total kategori", () => {
@@ -101,10 +101,10 @@ describe("butir 4: rekomendasi ANALISIS tanpa total kategori", () => {
     }
   });
 
-  test("aturan wajib nominal tetap: rekomendasi tanpa nominal ditolak", () => {
+  test("wajib nominal per keluaran (K36): tanpa nominal sama sekali ditolak", () => {
     expect(
       issues("ANALISIS", rekomendasi("Tunda belanja Tersier sampai nanti.")),
-    ).toEqual(["rekomendasi.0.aksi: saran tanpa placeholder nominal"]);
+    ).toEqual(["rekomendasi: saran tanpa placeholder nominal"]);
   });
 });
 
@@ -221,7 +221,7 @@ describe("prompt kembali ke b2-visual", () => {
   test("fokus ANALISIS tanpa catatan nominal B1.2", () => {
     const msg = buildUserMessage("ANALISIS", setup("ANALISIS").payload);
     expect(msg).toContain(
-      "rekomendasi menyebut nama kategori (Primer, Sekunder, atau Tersier) dan nominal penghematan.",
+      "rekomendasi menyebut nama kategori (Primer, Sekunder, atau Tersier) dan nominal penghematan;",
     );
     expect(msg).not.toContain("bukan status kesehatan");
     expect(msg).not.toContain("Nominal rekomendasi hanya boleh");

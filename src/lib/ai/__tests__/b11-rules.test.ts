@@ -23,7 +23,7 @@ import { isDailyPlaceholder, placeholderValues } from "../render";
 import { riskExplanation } from "../risk-explanation";
 import { GEMINI_RESPONSE_SCHEMAS, validateOutput } from "../schema";
 import { buildTemplate } from "../template";
-import { conditionInputs, type Condition } from "./fixtures";
+import { conditionInputs, padToMin, type Condition } from "./fixtures";
 
 const CONDITIONS: Condition[] = ["SEHAT", "RAWAN", "KRITIS"];
 
@@ -68,7 +68,7 @@ function issues(
 ): string[] {
   const r = validateOutput(
     scope,
-    { ...BASE[scope], ...patch },
+    padToMin({ ...BASE[scope], ...patch }),
     setup(scope, condition).display,
   );
   return r.ok ? [] : r.issues;
@@ -371,11 +371,11 @@ describe("butir 5: daftar putih saran DASHBOARD", () => {
     expect(
       validateOutput(
         "DASHBOARD",
-        {
+        padToMin({
           ...BASE.DASHBOARD,
           saran: "Catat setiap pengeluaran baru sebelum berbelanja lagi.",
-        },
-        { status_kesehatan: "Kritis", pos_1: "Kos" },
+        }),
+        { status_kesehatan: "Kritis", pos_1: "Kos", arah_tren: "naik" },
       ),
     ).toMatchObject({ ok: true });
   });

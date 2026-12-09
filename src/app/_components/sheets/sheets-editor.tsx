@@ -7,6 +7,7 @@ import {
   DownloadIcon,
   FileSpreadsheetIcon,
   PaletteIcon,
+  PencilLineIcon,
   PlusIcon,
   SaveIcon,
   Trash2Icon,
@@ -38,7 +39,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  HEALTHY_RATIO_PERCENT,
   MAX_AMOUNT,
   MAX_FILE_BYTES,
   MAX_MANUAL_ROWS_UI,
@@ -55,6 +55,7 @@ import {
   type CardTheme,
   type ExpenseTier,
   type FileType,
+  type HealthStatus,
   type IncomeSource,
   type TransactionType,
 } from "@/lib/domain/enums";
@@ -86,13 +87,23 @@ import { api } from "@/trpc/react";
 
 import {
   amountTextToInputValue,
+  cellId,
   countFilledRows,
   editorSnapshot,
+  firstInvalidCell,
+  HEALTH_PARAMETER_ORDER,
+  HEALTH_PARAMETER_TEXT,
   inputValueToAmountText,
+  isBlankRow,
+  isFieldErrorVisible,
   overLimitMessage,
   rowIssueMessages,
+  rowsBadge,
   toRowIssueCode,
+  touchKey,
   uploadReplaceNote,
+  visibleErrors,
+  wholeRowKey,
 } from "./sheets-notes";
 
 export type SheetRowState = {
@@ -116,6 +127,15 @@ type SheetsEditorProps = {
 };
 
 const SAVE_LABEL = "Simpan dan analisis";
+const NAME_REQUIRED_MESSAGE = "Nama direktori wajib diisi.";
+const NAME_KEY = "directory-name";
+const BALANCE_KEY = "opening-balance";
+
+const HEALTH_LABEL_CLASS: Record<HealthStatus, string> = {
+  HEALTHY: "text-status-sehat",
+  CAUTION: "text-status-rawan",
+  CRITICAL: "text-status-kritis",
+};
 const MAX_FILE_MB = MAX_FILE_BYTES / BYTES_PER_MEGABYTE;
 
 // KD-24: sel tabel tampil sebagai teks; garis muncul saat diarahkan atau
@@ -222,6 +242,16 @@ export function SheetsEditor({
     }),
   );
   const [saved, setSaved] = useState(false);
+  // B1.5: galat tampil setelah sel ditinggalkan, setelah simpan ditekan, atau
+  // untuk baris dari database dan berkas unggahan yang langsung dianggap
+  // tersentuh. Baris kosong baru tetap netral sampai disentuh.
+  const [touched, setTouched] = useState<ReadonlySet<string>>(
+    () => new Set((initialRows ?? []).map((r) => wholeRowKey(r.id))),
+  );
+  const [focusRequest, setFocusRequest] = useState<{
+    id: string;
+    seq: number;
+  } | null>(null);
 
   // State Form Input Cepat
   const [quickDate, setQuickDate] = useState(today);
@@ -270,10 +300,38 @@ export function SheetsEditor({
   }, [rows, rowSchema]);
 
   const invalidCount = rowValidations.filter((v) => !v.valid).length;
+  const rowErrors = useMemo(
+    () =>
+      rows.map((r, i) => ({
+        id: r.id,
+        fields: rowValidations[i]?.fields ?? new Set<string>(),
+      })),
+    [rows, rowValidations],
+  );
+  const visible = useMemo(
+    // Simpan dicatat lewat touched (semua kolom yang ada saat itu), bukan
+    // bendera tetap, agar baris kosong yang ditambah sesudahnya tetap netral.
+    () => visibleErrors(rowErrors, touched, false),
+    [rowErrors, touched],
+  );
+  const badge = rowsBadge(rows.length, invalidCount, visible.size);
   const balanceMessage = overLimitMessage(
     openingBalance,
     MAX_OPENING_BALANCE,
     "Saldo awal",
+  );
+  const nameMissing = directoryName.trim() === "";
+  const nameErrorVisible = isFieldErrorVisible(
+    NAME_KEY,
+    nameMissing,
+    touched,
+    false,
+  );
+  const balanceErrorVisible = isFieldErrorVisible(
+    BALANCE_KEY,
+    balanceMessage !== null,
+    touched,
+    false,
   );
   const quickAmountMessage = overLimitMessage(
     quickAmount,
@@ -320,6 +378,29 @@ export function SheetsEditor({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [hasUnsavedChanges, saved]);
+
+  function markTouched(...keys: string[]) {
+    setTouched((prev) => {
+      if (keys.every((k) => prev.has(k))) return prev;
+      const next = new Set(prev);
+      for (const k of keys) next.add(k);
+      return next;
+    });
+  }
+
+  // Fokus dan gulir ke kolom bergalat pertama setelah render, karena panel
+  // tab tabel bisa baru dipasang setelah setActiveTab.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const el = document.getElementById(focusRequest.id);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusRequest]);
+
+  function requestFocus(id: string) {
+    setFocusRequest((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }));
+  }
 
   const saveMutation = api.dataset.save.useMutation({
     onSuccess: (res) => {
@@ -369,6 +450,9 @@ export function SheetsEditor({
       expense_tier: quickType === "PENGELUARAN" ? quickTier : "",
       income_source: quickType === "PEMASUKAN" ? quickSource : "",
     };
+    // Baris berisi dari input cepat langsung dianggap tersentuh; baris
+    // kosong tetap netral sampai disentuh.
+    if (!isBlankRow(newRow)) markTouched(wholeRowKey(newRow.id));
     setRows((prev) => {
       // Ganti baris awal kosong jika masih 1 baris kosong
       if (
@@ -447,6 +531,7 @@ export function SheetsEditor({
         };
       });
       setRows(mapped);
+      markTouched(...mapped.map((r) => wholeRowKey(r.id)));
       setSourceFileInfo({ fileName: file.name, fileType });
       setUploadedFileName(file.name);
       if (!directoryName.trim()) {
@@ -474,14 +559,17 @@ export function SheetsEditor({
   }
 
   function handleSave() {
-    if (!directoryName.trim()) {
-      toast.error("Nama direktori wajib diisi.");
-      document.getElementById("directory-name")?.focus();
+    // Simpan menandai semua kolom tersentuh: seluruh galat tampil, fokus ke
+    // galat pertama, dan server tidak dipanggil selama masih ada galat.
+    markTouched(NAME_KEY, BALANCE_KEY, ...rows.map((r) => wholeRowKey(r.id)));
+    if (nameMissing) {
+      toast.error(NAME_REQUIRED_MESSAGE);
+      requestFocus(NAME_KEY);
       return;
     }
     if (balanceMessage) {
       toast.error(balanceMessage);
-      document.getElementById("opening-balance")?.focus();
+      requestFocus(BALANCE_KEY);
       return;
     }
     if (invalidCount > 0) {
@@ -489,6 +577,8 @@ export function SheetsEditor({
         `Masih ada ${invalidCount} baris tidak valid (ditandai merah). Perbaiki sebelum menyimpan.`,
       );
       setActiveTab("spreadsheet");
+      const first = firstInvalidCell(rowErrors);
+      if (first) requestFocus(cellId(first.rowId, first.field));
       return;
     }
 
@@ -612,29 +702,44 @@ export function SheetsEditor({
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="directory-name">Nama direktori</Label>
               <Input
-                id="directory-name"
+                id={NAME_KEY}
                 value={directoryName}
                 onChange={(e) => setDirectoryName(e.target.value)}
+                onBlur={() => markTouched(NAME_KEY)}
                 maxLength={100}
                 placeholder="Contoh: Keuangan November 2026"
+                aria-invalid={nameErrorVisible ? true : undefined}
+                aria-describedby={
+                  nameErrorVisible ? "directory-name-error" : undefined
+                }
                 className="h-11 md:h-10"
               />
+              {nameErrorVisible ? (
+                <p
+                  id="directory-name-error"
+                  role="alert"
+                  className="text-status-kritis text-sm"
+                >
+                  {NAME_REQUIRED_MESSAGE}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor="opening-balance">Saldo awal (Rp)</Label>
               <NominalInput
-                id="opening-balance"
+                id={BALANCE_KEY}
                 value={openingBalance}
                 onValueChange={setOpeningBalance}
+                onBlur={() => markTouched(BALANCE_KEY)}
                 placeholder="0"
-                aria-invalid={balanceMessage ? true : undefined}
+                aria-invalid={balanceErrorVisible ? true : undefined}
                 aria-describedby={
-                  balanceMessage ? "opening-balance-error" : undefined
+                  balanceErrorVisible ? "opening-balance-error" : undefined
                 }
                 className="h-11 md:h-10"
               />
-              {balanceMessage ? (
+              {balanceErrorVisible ? (
                 <p
                   id="opening-balance-error"
                   role="alert"
@@ -649,15 +754,20 @@ export function SheetsEditor({
               className="flex min-w-0 items-center sm:col-span-2 lg:col-span-1 lg:self-end"
               aria-live="polite"
             >
-              {invalidCount > 0 ? (
+              {badge.kind === "error" ? (
                 <span className="bg-status-kritis-soft text-status-kritis inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold">
                   <AlertCircleIcon aria-hidden="true" className="size-4" />
-                  {invalidCount} baris perlu diperbaiki
+                  {badge.count} baris perlu diperbaiki
+                </span>
+              ) : badge.kind === "neutral" ? (
+                <span className="bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold">
+                  <PencilLineIcon aria-hidden="true" className="size-4" />
+                  Lengkapi tabel transaksi
                 </span>
               ) : (
                 <span className="bg-status-sehat-soft text-status-sehat inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold">
                   <CheckCircle2Icon aria-hidden="true" className="size-4" />
-                  {rows.length} baris, semua valid
+                  {badge.count} baris, semua valid
                 </span>
               )}
             </div>
@@ -826,11 +936,13 @@ export function SheetsEditor({
                   <tbody className="divide-border divide-y">
                     {rows.map((row, idx) => {
                       const val = rowValidations[idx];
-                      const bad = val ? val.fields : new Set<string>();
+                      // Hanya galat yang sudah boleh terlihat (B1.5).
+                      const bad = visible.get(row.id) ?? new Set<string>();
                       const n = idx + 1;
-                      const messages = val
-                        ? rowIssueMessages(row, n, val.codes)
-                        : [];
+                      const messages =
+                        val && bad.size > 0
+                          ? rowIssueMessages(row, n, val.codes)
+                          : [];
                       const errorId =
                         messages.length > 0
                           ? `row-${row.id}-errors`
@@ -841,7 +953,7 @@ export function SheetsEditor({
                         <tr
                           key={row.id}
                           className={cn(
-                            !val?.valid && "bg-status-kritis-soft/40",
+                            bad.size > 0 && "bg-status-kritis-soft/40",
                           )}
                         >
                           <td className="text-muted-foreground px-3 py-2 text-center tabular-nums">
@@ -850,6 +962,7 @@ export function SheetsEditor({
                           <td className="px-2 py-1.5">
                             <div className="flex items-center gap-2">
                               <Input
+                                id={cellId(row.id, "date")}
                                 type="date"
                                 value={row.date}
                                 max={today}
@@ -859,6 +972,9 @@ export function SheetsEditor({
                                 onChange={(e) =>
                                   updateRow(row.id, { date: e.target.value })
                                 }
+                                onBlur={() =>
+                                  markTouched(touchKey(row.id, "date"))
+                                }
                                 className={cn(CELL_CONTROL, "w-36 shrink-0")}
                               />
                               <DateCaption value={row.date} />
@@ -866,6 +982,7 @@ export function SheetsEditor({
                           </td>
                           <td className="px-2 py-1.5">
                             <Input
+                              id={cellId(row.id, "label")}
                               value={row.label}
                               maxLength={100}
                               placeholder="Contoh: Makan siang"
@@ -875,16 +992,23 @@ export function SheetsEditor({
                               onChange={(e) =>
                                 updateRow(row.id, { label: e.target.value })
                               }
+                              onBlur={() =>
+                                markTouched(touchKey(row.id, "label"))
+                              }
                               className={CELL_CONTROL}
                             />
                           </td>
                           <td className="px-2 py-1.5">
                             <NominalInput
+                              id={cellId(row.id, "amount")}
                               value={amountTextToInputValue(row.amount)}
                               onValueChange={(v) =>
                                 updateRow(row.id, {
                                   amount: inputValueToAmountText(v),
                                 })
+                              }
+                              onBlur={() =>
+                                markTouched(touchKey(row.id, "amount"))
                               }
                               placeholder="25.000"
                               aria-label={`Nominal baris ${n}`}
@@ -896,9 +1020,11 @@ export function SheetsEditor({
                           <td className="px-2 py-1.5">
                             <SelectMenu<TransactionType>
                               value={row.type}
-                              onValueChange={(v) =>
-                                updateRow(row.id, { type: v })
-                              }
+                              id={cellId(row.id, "type")}
+                              onValueChange={(v) => {
+                                markTouched(touchKey(row.id, "type"));
+                                updateRow(row.id, { type: v });
+                              }}
                               options={TYPE_OPTIONS}
                               aria-label={`Tipe baris ${n}`}
                               invalid={bad.has("type")}
@@ -909,9 +1035,11 @@ export function SheetsEditor({
                             {row.type === "PENGELUARAN" ? (
                               <SelectMenu<ExpenseTier | "">
                                 value={row.expense_tier}
-                                onValueChange={(v) =>
-                                  updateRow(row.id, { expense_tier: v })
-                                }
+                                id={cellId(row.id, "expense_tier")}
+                                onValueChange={(v) => {
+                                  markTouched(touchKey(row.id, "expense_tier"));
+                                  updateRow(row.id, { expense_tier: v });
+                                }}
                                 options={TIER_OPTIONS}
                                 aria-label={`Jenis pengeluaran baris ${n}`}
                                 invalid={bad.has("expense_tier")}
@@ -920,9 +1048,13 @@ export function SheetsEditor({
                             ) : (
                               <SelectMenu<IncomeSource | "">
                                 value={row.income_source}
-                                onValueChange={(v) =>
-                                  updateRow(row.id, { income_source: v })
-                                }
+                                id={cellId(row.id, "income_source")}
+                                onValueChange={(v) => {
+                                  markTouched(
+                                    touchKey(row.id, "income_source"),
+                                  );
+                                  updateRow(row.id, { income_source: v });
+                                }}
                                 options={SOURCE_OPTIONS_WITH_EMPTY}
                                 aria-label={`Sumber pemasukan baris ${n}`}
                                 invalid={bad.has("income_source")}
@@ -1134,29 +1266,23 @@ export function SheetsEditor({
       <aside className="flex min-w-0 flex-col gap-4">
         <section className="bg-card border-border flex flex-col gap-3 rounded-xl border p-5">
           <h2 className="text-base font-semibold">Parameter kesehatan</h2>
-          <ul className="space-y-2 text-sm">
-            <li className="flex flex-wrap items-center justify-between gap-x-2">
-              <span className="text-status-sehat font-semibold">
-                {healthStatusBadgeLabel("HEALTHY")}
-              </span>
-              <span className="text-muted-foreground">
-                Surplus paling sedikit {HEALTHY_RATIO_PERCENT}%
-              </span>
-            </li>
-            <li className="flex flex-wrap items-center justify-between gap-x-2">
-              <span className="text-status-rawan font-semibold">
-                {healthStatusBadgeLabel("CAUTION")}
-              </span>
-              <span className="text-muted-foreground">
-                Surplus 0% sampai di bawah {HEALTHY_RATIO_PERCENT}%
-              </span>
-            </li>
-            <li className="flex flex-wrap items-center justify-between gap-x-2">
-              <span className="text-status-kritis font-semibold">
-                {healthStatusBadgeLabel("CRITICAL")}
-              </span>
-              <span className="text-muted-foreground">Defisit</span>
-            </li>
+          {/* B1.5: dua kolom, label status selebar tetap dan keterangan rata kiri. */}
+          <ul className="flex flex-col gap-2 text-sm">
+            {HEALTH_PARAMETER_ORDER.map((status) => (
+              <li
+                key={status}
+                className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-x-3"
+              >
+                <span
+                  className={cn("font-semibold", HEALTH_LABEL_CLASS[status])}
+                >
+                  {healthStatusBadgeLabel(status)}
+                </span>
+                <span className="text-muted-foreground">
+                  {HEALTH_PARAMETER_TEXT[status]}
+                </span>
+              </li>
+            ))}
           </ul>
           <Link
             href="/about#parameter"

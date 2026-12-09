@@ -1,5 +1,6 @@
 // Dataset uji untuk modul AI. Label sengaja unik agar kebocoran mudah dideteksi.
 import { buildAiInputs, type AiInputs, type WarningCode } from "../payload";
+import { AI_OUTPUT_LIMITS } from "@/lib/config/constants";
 import { analyzeDataset } from "@/lib/engine/analytics";
 import type { TransactionWithLabel } from "@/lib/engine/boncos";
 
@@ -158,4 +159,42 @@ export function conditionInputs(condition: Condition): AiInputs {
     openingBalance: CONDITION_OPENING_BALANCE,
     warningCodes: ["W-04"],
   });
+}
+
+// K36: jumlah butir minimum naik menjadi 2. Tes aturan isi biasanya memakai
+// satu butir uji; butir netral (tanpa placeholder nominal) ditambahkan di
+// belakang sampai minimum, sehingga indeks butir uji tetap 0.
+const PAD_ITEMS = {
+  poin: {
+    ikon: "TREN",
+    teks: "Pengeluaran harian cenderung {arah_tren} selama periode ini.",
+  },
+  temuan: {
+    judul: "Sekunder paling ringan",
+    detail: "Belanja Sekunder paling kecil di antara kategori.",
+  },
+  rekomendasi: {
+    aksi: "Catat setiap belanja Tersier sebelum membayar.",
+  },
+  langkah: { aksi: "Catat setiap belanja Tersier sebelum membayar." },
+} as const;
+
+const PAD_MIN = {
+  poin: AI_OUTPUT_LIMITS.DASHBOARD.poinMin,
+  temuan: AI_OUTPUT_LIMITS.ANALISIS.temuanMin,
+  rekomendasi: AI_OUTPUT_LIMITS.ANALISIS.rekomendasiMin,
+  langkah: AI_OUTPUT_LIMITS.RUNWAY.langkahMin,
+} as const;
+
+/** Tambah butir netral sampai jumlah minimum pada setiap daftar keluaran. */
+export function padToMin<T extends Record<string, unknown>>(output: T): T {
+  const out: Record<string, unknown> = { ...output };
+  for (const key of Object.keys(PAD_ITEMS) as (keyof typeof PAD_ITEMS)[]) {
+    const list = out[key];
+    if (!Array.isArray(list)) continue;
+    const padded: unknown[] = [...(list as unknown[])];
+    while (padded.length < PAD_MIN[key]) padded.push(PAD_ITEMS[key]);
+    out[key] = padded;
+  }
+  return out as T;
 }

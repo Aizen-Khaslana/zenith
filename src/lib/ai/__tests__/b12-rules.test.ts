@@ -59,19 +59,17 @@ describe("template ANALISIS", () => {
     },
   );
 
-  // Tercatat di Laporan B1.4: cabang tanpa skenario memakai teks B1.2 tanpa
-  // nominal, sedangkan aturan wajib nominal mengikuti b2-visual. Template
-  // tidak divalidasi saat runtime, jadi ini hanya dikunci agar terlihat.
+  // Laporan B1.4 mencatat cabang tanpa skenario gagal aturan wajib nominal
+  // per butir. K36 menghitung nominal per keluaran, jadi rekomendasi kedua
+  // (pos bernominal) sudah cukup dan cabang ini kini lolos.
   test.each(CONDITIONS.map((c) => [c]))(
-    "%s tanpa skenario: hanya rekomendasi pertama tanpa nominal",
+    "%s tanpa skenario: rekomendasi pertama tanpa nominal, keluaran lolos (K36)",
     (condition) => {
       const { payload, display } = setup(condition, true);
       const out = analisisTemplate(payload);
       expect(out.rekomendasi[0]!.aksi).not.toContain("{");
       const r = validateOutput("ANALISIS", out, display);
-      expect(r.ok ? [] : r.issues).toEqual([
-        "rekomendasi.0.aksi: saran tanpa placeholder nominal",
-      ]);
+      expect(r.ok ? [] : r.issues).toEqual([]);
     },
   );
 });

@@ -1,6 +1,6 @@
 import { PageBreadcrumb } from "@/components/page-breadcrumb";
 import { PageHeader } from "@/components/page-header";
-import { HEALTHY_RATIO_PERCENT } from "@/lib/config/constants";
+import { HEALTH_PARAMETER_TEXT } from "@/app/_components/sheets/sheets-notes";
 import {
   MAX_PRIMER_CUT_PERCENT,
   MAX_SEKUNDER_CUT_PERCENT,
@@ -46,7 +46,7 @@ export default async function AboutPage() {
               key={m.code}
               className="bg-card border-border rounded-xl border p-5"
             >
-              <span className="text-muted-foreground text-[10px] font-semibold uppercase tracking-wider">
+              <span className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
                 {m.code}
               </span>
               <p className="mt-1.5 text-sm font-semibold">{m.name}</p>
@@ -139,7 +139,7 @@ export default async function AboutPage() {
           <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-5">
             <span className="text-xs font-bold text-emerald-700">● Sehat</span>
             <p className="text-base font-bold">
-              Rasio arus kas paling sedikit {HEALTHY_RATIO_PERCENT}%
+              {HEALTH_PARAMETER_TEXT.HEALTHY}
             </p>
             <p className="text-muted-foreground text-xs leading-relaxed">
               Pemasukan cukup untuk menyisihkan sebagian uang.
@@ -149,17 +149,19 @@ export default async function AboutPage() {
           <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-5">
             <span className="text-xs font-bold text-amber-700">● Rawan</span>
             <p className="text-base font-bold">
-              Rasio arus kas 0% sampai di bawah {HEALTHY_RATIO_PERCENT}%
+              {HEALTH_PARAMETER_TEXT.CAUTION}
             </p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Pengeluaran belum melebihi pemasukan, tetapi sisanya tipis.
-              Tinjau pengeluaran fleksibel lebih awal.
+              Pengeluaran belum melebihi pemasukan, tetapi sisanya tipis. Tinjau
+              pengeluaran fleksibel lebih awal.
             </p>
           </div>
 
           <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/70 p-5">
             <span className="text-xs font-bold text-red-700">● Kritis</span>
-            <p className="text-base font-bold">Rasio arus kas di bawah 0%</p>
+            <p className="text-base font-bold">
+              {HEALTH_PARAMETER_TEXT.CRITICAL}
+            </p>
             <p className="text-muted-foreground text-xs leading-relaxed">
               Pengeluaran melebihi pemasukan, termasuk bila tidak ada pemasukan
               sama sekali pada periode data.
@@ -173,8 +175,8 @@ export default async function AboutPage() {
             Tampil di samping status bila saldo sudah habis, saldo tersisa
             paling banyak {SEKARAT_BALANCE_PERCENT}% dari total dana masuk
             (saldo awal ditambah pemasukan), atau runway tersisa{" "}
-            {SEKARAT_RUNWAY_DAYS} hari atau kurang. Status tetap mengikuti
-            rasio arus kas, sehingga status Sehat dapat disertai lencana ini.
+            {SEKARAT_RUNWAY_DAYS} hari atau kurang. Status tetap mengikuti rasio
+            arus kas, sehingga status Sehat dapat disertai lencana ini.
             Prioritaskan kebutuhan pokok bila lencana ini muncul.
           </p>
         </div>

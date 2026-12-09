@@ -6,7 +6,7 @@ import { AI_SCOPES, buildPayload, posLabels, type AiScope } from "../payload";
 import { placeholderValues } from "../render";
 import { validateOutput } from "../schema";
 import { buildTemplate } from "../template";
-import { conditionInputs, type Condition } from "./fixtures";
+import { conditionInputs, padToMin, type Condition } from "./fixtures";
 
 const CONDITIONS: Condition[] = ["SEHAT", "RAWAN", "KRITIS"];
 
@@ -30,7 +30,7 @@ function runwayIssues(
 ): string[] {
   const r = validateOutput(
     "RUNWAY",
-    { ...RUNWAY_BASE, ...patch },
+    padToMin({ ...RUNWAY_BASE, ...patch }),
     setup("RUNWAY", condition).display,
   );
   return r.ok ? [] : r.issues;
@@ -83,7 +83,7 @@ describe("D: satuan hari", () => {
     const { display } = setup("ANALISIS", "RAWAN");
     const r = validateOutput(
       "ANALISIS",
-      {
+      padToMin({
         ringkasan: "Belanja Primer paling besar selama {periode_hari}.",
         temuan: [{ judul: "Primer paling berat", detail: "Kos mendominasi." }],
         rekomendasi: [
@@ -91,7 +91,7 @@ describe("D: satuan hari", () => {
             aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
           },
         ],
-      },
+      }),
       display,
     );
     expect(r.ok ? [] : r.issues).toEqual(["ringkasan: satuan hari hilang"]);

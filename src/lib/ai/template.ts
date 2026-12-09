@@ -75,10 +75,19 @@ export function dashboardTemplate(p: DashboardPayload): DashboardOutput {
       teks: "Pengeluaran harian cenderung {arah_tren} selama periode ini.",
     });
   }
-  if (points.length < AI_OUTPUT_LIMITS.DASHBOARD.poinMin) {
+  // K36: minimum dua poin. Pengisi memakai kalimat yang sudah ada di
+  // template ini: catatan kosong bila belum ada pengeluaran, lalu ajakan
+  // mencatat (pola saran tanpa data).
+  if (!p.pos_terbesar && points.length < AI_OUTPUT_LIMITS.DASHBOARD.poinMin) {
     points.push({
       ikon: "UANG",
       teks: "Belum ada pengeluaran tercatat pada periode ini.",
+    });
+  }
+  if (points.length < AI_OUTPUT_LIMITS.DASHBOARD.poinMin) {
+    points.push({
+      ikon: "HEMAT",
+      teks: "Catat setiap pengeluaran baru sebelum berbelanja lagi.",
     });
   }
 
@@ -110,16 +119,25 @@ export function analisisTemplate(p: AnalisisPayload): AnalisisOutput {
   if (!top) {
     return {
       ringkasan: "Belum ada pengeluaran tercatat pada periode ini.",
+      // K36: minimum dua butir, memakai kalimat yang sudah ada di template.
       temuan: [
         {
           judul: "Belum ada pengeluaran",
           detail:
             "Tambahkan data transaksi pengeluaran agar perbandingan kategori bisa dibuat.",
         },
+        {
+          judul: "Perbandingan belum tersedia",
+          detail:
+            "Belum ada pengeluaran di kategori mana pun, jadi perbandingan antarkategori belum bisa dibuat.",
+        },
       ],
       rekomendasi: [
         {
           aksi: "Catat setiap pengeluaran Primer, Sekunder, dan Tersier sejak transaksi pertama.",
+        },
+        {
+          aksi: "Tunda belanja Sekunder yang bisa menunggu sampai bulan depan.",
         },
       ],
     };

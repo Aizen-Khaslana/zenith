@@ -236,6 +236,30 @@ function callsBurnRateSafeLimit(value: string): boolean {
   );
 }
 
+function isNominalName(name: string): boolean {
+  return isNominalUnit(placeholderUnit(name));
+}
+
+/**
+ * Wajib nominal per keluaran (K36): rekomendasi ANALISIS dan langkah RUNWAY
+ * cukup memuat placeholder nominal di paling sedikit satu butir, hanya bila
+ * daftar bidang itu menyediakan placeholder nominal.
+ */
+function listNominalIssue(
+  scope: AiScope,
+  fields: readonly TextField[],
+  names: readonly string[],
+): string | null {
+  if (scope === "DASHBOARD") return null;
+  const allowed = allowedPlaceholders(scope, "saran", names);
+  if (!allowed.some(isNominalName)) return null;
+  const items = fields.filter((f) => f.role === "saran");
+  if (items.some((f) => placeholdersIn(f.value).some(isNominalName)))
+    return null;
+  const list = scope === "ANALISIS" ? "rekomendasi" : "langkah";
+  return `${list}: saran tanpa placeholder nominal`;
+}
+
 function isTierPlaceholder(name: string): boolean {
   return name === "tier_terbesar" || name.endsWith("_tier");
 }
@@ -300,9 +324,13 @@ function contentIssues(
   }
   if (field.role === "saran") {
     const names = placeholdersIn(field.value);
-    const nominal = (n: string) => isNominalUnit(placeholderUnit(n));
-    // Wajib nominal hanya bila daftar field ini menyediakan placeholder nominal.
-    if (allowed.some(nominal) && !names.some(nominal))
+    // Saran DASHBOARD wajib bernominal per kalimat. Rekomendasi ANALISIS dan
+    // langkah RUNWAY dihitung per keluaran di validateOutput (K36).
+    if (
+      scope === "DASHBOARD" &&
+      allowed.some(isNominalName) &&
+      !names.some(isNominalName)
+    )
       issues.push(`${field.path}: saran tanpa placeholder nominal`);
     if (scope === "ANALISIS") {
       const hasCategory =
@@ -343,7 +371,8 @@ export function validateOutput<S extends AiScope>(
   const issues: string[] = [];
   const names = Object.keys(values);
   const status = values.status_kesehatan?.toLowerCase() ?? null;
-  for (const field of textFields(scope, value)) {
+  const fields = textFields(scope, value);
+  for (const field of fields) {
     const allowed = allowedPlaceholders(scope, field.role, names);
     for (const name of placeholdersIn(field.value)) {
       if (!allowed.includes(name)) {
@@ -366,6 +395,8 @@ export function validateOutput<S extends AiScope>(
       );
     }
   }
+  const listIssue = listNominalIssue(scope, fields, names);
+  if (listIssue) issues.push(listIssue);
   return issues.length === 0 ? { ok: true, value } : { ok: false, issues };
 }
 

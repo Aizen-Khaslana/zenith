@@ -137,10 +137,10 @@ describe("template lolos validasi yang sama dengan keluaran AI", () => {
       const template = buildTemplate(scope, payload);
       const result = validateOutput(scope, template, display);
       // Tanpa pengeluaran tidak ada nominal yang bermakna untuk rekomendasi,
-      // jadi template sengaja hanya meminta pencatatan (pengecualian K27).
+      // jadi template sengaja hanya meminta pencatatan (pengecualian K27, K36).
       const allowed =
         name === "tanpaPengeluaran" && scope === "ANALISIS"
-          ? ["rekomendasi.0.aksi: saran tanpa placeholder nominal"]
+          ? ["rekomendasi: saran tanpa placeholder nominal"]
           : [];
       if (!result.ok) expect(result.issues).toEqual(allowed);
       const rendered = JSON.stringify(renderContent(template, display));
