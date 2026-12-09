@@ -152,7 +152,7 @@ export default async function AboutPage() {
         <div className="space-y-3.5">
           <h3 className="text-base font-semibold">Dosen Pengampu</h3>
           <div className="bg-card border-border flex flex-col gap-6 rounded-xl border p-6 sm:flex-row sm:items-center sm:p-7">
-            <div className="bg-muted border-border/60 relative h-44 w-40 shrink-0 overflow-hidden rounded-xl border sm:h-48 sm:w-44">
+            <div className="bg-muted border-border/60 relative mx-auto h-48 w-44 shrink-0 overflow-hidden rounded-xl border sm:mx-0">
               <Image
                 src={LECTURER.photo}
                 alt={`Foto ${LECTURER.name}`}
@@ -162,8 +162,8 @@ export default async function AboutPage() {
               />
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:flex-wrap sm:justify-start sm:gap-3">
                 <span className="bg-primary text-primary-foreground inline-block rounded-full px-3.5 py-1 text-xs font-semibold">
                   {LECTURER.badge}
                 </span>
@@ -178,7 +178,7 @@ export default async function AboutPage() {
               <p className="text-brand-accent-strong mt-1 text-sm font-semibold">
                 {LECTURER.role}
               </p>
-              <p className="text-muted-foreground mt-3 max-w-2xl text-sm leading-relaxed">
+              <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-sm leading-relaxed sm:mx-0">
                 {LECTURER.description}
               </p>
             </div>
