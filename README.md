@@ -3,11 +3,6 @@
 Zenith adalah aplikasi web untuk membantu pengguna mengelola dan memahami kondisi keuangan melalui pencatatan transaksi, analisis arus kas, diagnosis pengeluaran, serta simulasi target keuangan. Data disimpan berdasarkan direktori sehingga setiap dataset dapat dikelola dan dianalisis secara terpisah.
 
 Aplikasi menyediakan input transaksi melalui spreadsheet, impor berkas CSV/Excel, ringkasan analitik, dan simulasi skenario keuangan.
-# Zenith
-
-Zenith adalah aplikasi web untuk membantu pengguna mengelola dan memahami kondisi keuangan melalui pencatatan transaksi, analisis arus kas, diagnosis pengeluaran, serta simulasi target keuangan. Data disimpan berdasarkan direktori sehingga setiap dataset dapat dikelola dan dianalisis secara terpisah.
-
-Aplikasi menyediakan input transaksi melalui spreadsheet, impor berkas CSV/Excel, ringkasan analitik, dan simulasi skenario keuangan.
 
 ## Fitur Utama
 
