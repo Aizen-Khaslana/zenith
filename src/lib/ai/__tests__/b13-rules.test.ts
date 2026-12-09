@@ -1,11 +1,8 @@
-// Aturan Sesi B1.3 (docs/KEPUTUSAN.md K34): daftar putih langkah RUNWAY dan
-// satuan hari. Tanpa panggilan Gemini.
+// Aturan Sesi B1.3 (docs/KEPUTUSAN.md K34 butir 4): satuan hari. Daftar putih
+// langkah RUNWAY (K34 butir 3) dibatalkan K35. Tanpa panggilan Gemini.
 import { describe, expect, test } from "bun:test";
 
-import { AI_RUNWAY_LANGKAH_PLACEHOLDERS } from "@/lib/config/constants";
-
 import { AI_SCOPES, buildPayload, posLabels, type AiScope } from "../payload";
-import { allowedPlaceholders, buildUserMessage } from "../prompt";
 import { placeholderValues } from "../render";
 import { validateOutput } from "../schema";
 import { buildTemplate } from "../template";
@@ -38,87 +35,6 @@ function runwayIssues(
   );
   return r.ok ? [] : r.issues;
 }
-
-const step = (aksi: string) => ({ langkah: [{ aksi }] });
-
-describe("C: daftar putih langkah RUNWAY", () => {
-  test("payload RUNWAY tidak memuat skenario", () => {
-    for (const c of CONDITIONS) {
-      const names = Object.keys(setup("RUNWAY", c).display);
-      expect(names.some((n) => n.startsWith("skenario_"))).toBe(false);
-    }
-  });
-
-  test.each(["burn_rate", "saldo_sekarang", "sisa_hari", "tanggal_habis"])(
-    "{%s} di langkah ditolak sebagai placeholder tidak dikenal",
-    (name) => {
-      expect(
-        runwayIssues(step(`Batasi pengeluaran sampai {${name}} saja.`)),
-      ).toContain(`langkah.0.aksi: placeholder tidak dikenal {${name}}`);
-    },
-  );
-
-  test("batas_aman_harian dan kelebihan_per_hari diterima", () => {
-    expect(runwayIssues({})).toEqual([]);
-    expect(
-      runwayIssues(
-        step("Kurangi pengeluaran harian sebesar {kelebihan_per_hari}."),
-      ),
-    ).toEqual([]);
-  });
-
-  test("allowedPlaceholders mengikuti ketersediaan", () => {
-    const allowed = (c: Condition) =>
-      allowedPlaceholders(
-        "RUNWAY",
-        "saran",
-        Object.keys(setup("RUNWAY", c).display),
-      ).sort();
-    // Saldo positif: batas aman dan selisihnya tersedia.
-    expect(allowed("RAWAN")).toEqual(
-      [...AI_RUNWAY_LANGKAH_PLACEHOLDERS].sort(),
-    );
-    // Saldo negatif: batas aman null, selisih ikut tidak ada.
-    expect(setup("RUNWAY", "KRITIS").payload.batas_aman_harian).toBeNull();
-    expect(allowed("KRITIS")).toEqual([]);
-  });
-
-  test("tanpa placeholder nominal tersedia, langkah tanpa nominal diterima", () => {
-    expect(
-      runwayIssues(
-        step("Tunda belanja Tersier sampai ada pemasukan baru."),
-        "KRITIS",
-      ),
-    ).toEqual([]);
-    // Dengan batas aman tersedia, langkah tanpa nominal tetap ditolak.
-    expect(
-      runwayIssues(step("Tunda belanja Tersier sampai ada pemasukan baru.")),
-    ).toEqual(["langkah.0.aksi: saran tanpa placeholder nominal"]);
-  });
-
-  test("prompt memuat contoh salah burn_rate sebagai batas aman", () => {
-    const msg = (c: Condition) =>
-      buildUserMessage("RUNWAY", setup("RUNWAY", c).payload);
-    expect(msg("RAWAN")).toContain(
-      'Salah: "Batasi pengeluaran harian sampai batas aman {burn_rate}."',
-    );
-    expect(msg("RAWAN")).toContain(
-      'Benar: "Tahan pengeluaran harian di bawah {batas_aman_harian}."',
-    );
-    expect(msg("KRITIS")).toContain("tulis langkah tanpa nominal");
-    expect(msg("KRITIS")).not.toContain("Benar:");
-  });
-
-  test.each(CONDITIONS.map((c) => [c]))("template RUNWAY %s lolos", (c) => {
-    const { payload, display } = setup("RUNWAY", c);
-    const r = validateOutput(
-      "RUNWAY",
-      buildTemplate("RUNWAY", payload),
-      display,
-    );
-    expect(r.ok ? [] : r.issues).toEqual([]);
-  });
-});
 
 describe("D: satuan hari", () => {
   test("placeholder jumlah hari diikuti kata hari lolos", () => {

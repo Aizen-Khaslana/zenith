@@ -135,7 +135,7 @@ export const AI_COOLDOWN_MS = {
   RUNWAY: 60_000,
 } as const;
 /** Versi prompt. Ikut dalam input_hash sehingga perubahan prompt memicu ulang (K11). */
-export const PROMPT_VERSION = "3.3.0";
+export const PROMPT_VERSION = "3.4.0";
 /** Persentase pangkas Tersier pada skenario_hemat payload ANALISIS. */
 export const AI_SAVING_CUT_PERCENTS = [25, 50] as const;
 /**
@@ -271,27 +271,24 @@ export const AI_DASHBOARD_SARAN_PLACEHOLDERS = [
   "skenario_n_hemat_per_hari",
 ] as const;
 /**
- * Daftar putih placeholder nominal untuk rekomendasi ANALISIS (K33): hanya
- * target penghematan skenario. Total kategori dan nominal pos yang sudah
- * terjadi tidak ditawarkan. Placeholder kategori (berakhiran _tier) tetap
- * diizinkan agar nama kategori bisa disebut (K27). skenario_n berlaku untuk
- * setiap nomor skenario.
+ * Placeholder total kategori yang tidak ditawarkan di rekomendasi ANALISIS
+ * (K35): total yang sudah dibelanjakan bukan target penghematan. Placeholder
+ * lain di rekomendasi tetap seperti K28, termasuk nama dan nominal pos.
  */
-export const AI_ANALISIS_REKOMENDASI_PLACEHOLDERS = [
-  "skenario_n_pangkas",
-  "skenario_n_hemat_per_hari",
+export const AI_ANALISIS_REKOMENDASI_TANPA = [
+  "pengeluaran_primer",
+  "pengeluaran_sekunder",
+  "pengeluaran_tersier",
 ] as const;
 /**
- * Daftar putih placeholder untuk langkah RUNWAY (K34): hanya target harian ke
- * depan. Rata-rata pengeluaran (burn_rate), saldo, total, dan nominal pos
- * tidak ditawarkan. Payload RUNWAY tidak memuat skenario hemat, jadi
- * skenario_n_* tidak termasuk. batas_aman_harian hanya ada bila saldo positif;
- * kelebihan_per_hari hanya bila batas aman ada.
+ * Penjaga rata-rata harian (K35): satu bidang teks AI gagal validasi bila
+ * memuat placeholder ini dan frasa di bawahnya sekaligus, tanpa membedakan
+ * huruf besar kecil. burn_rate adalah rata-rata pengeluaran, bukan batas aman.
  */
-export const AI_RUNWAY_LANGKAH_PLACEHOLDERS = [
-  "batas_aman_harian",
-  "kelebihan_per_hari",
-] as const;
+export const AI_BURN_RATE_GUARD = {
+  placeholder: "burn_rate",
+  frasa: "batas aman",
+} as const;
 /**
  * Satuan placeholder bernilai harian (K28). Ditempel saat dirender, jadi teks
  * AI tidak boleh menulis salah satu frasa ikutan sesudahnya.

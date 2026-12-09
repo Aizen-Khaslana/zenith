@@ -204,7 +204,7 @@ describe("validator isi (K27)", () => {
         ...GOOD.ANALISIS,
         rekomendasi: [
           {
-            aksi: "Pangkas pos di kategori {pos_1_tier} agar hemat {skenario_1_hemat_per_hari}.",
+            aksi: "Tinjau pos di kategori {pos_1_tier} senilai {pos_1_nominal}.",
           },
         ],
       }),

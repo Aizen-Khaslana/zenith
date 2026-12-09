@@ -195,8 +195,8 @@ function analisis(p: AnalisisPayload, labels: AiLabels | null): PlaceholderMap {
     map.pos_tersering_tier = EXPENSE_TIER_LABELS[p.pos_tersering.tier];
     map.pos_tersering_transaksi = count(p.pos_tersering.jumlah_transaksi);
   }
-  // K33: rekomendasi ANALISIS hanya bernominal skenario, jadi hanya skenario
-  // dengan penghematan nyata yang ditawarkan, sama seperti DASHBOARD (K28).
+  // K33, K35: hanya skenario dengan penghematan nyata yang ditawarkan, sama
+  // seperti DASHBOARD (K28), agar tidak ada saran "hemat Rp0 per hari".
   scenarios(map, p.skenario_hemat, true);
   return map;
 }

@@ -55,9 +55,8 @@ const EXCEPTIONS = {
   AI_THINKING_LEVEL: "minimal",
   AI_RETRY_BACKOFF_MS: 1_000,
   AI_COOLDOWN_MS: { DASHBOARD: 300_000, ANALISIS: 60_000, RUNWAY: 60_000 },
-  // K33 (B1.2): whitelist rekomendasi ANALISIS dan larangan status di ringkasan.
-  // K34 (B1.3): daftar putih langkah RUNWAY dan validator satuan hari.
-  PROMPT_VERSION: "3.3.0",
+  // K35 (B1.4): isi AI kembali ke 3.1.0 ditambah penjaga sempit.
+  PROMPT_VERSION: "3.4.0",
   AI_SAVING_CUT_PERCENTS: [25, 50],
   AI_TREND_STABLE_PERCENT: 5,
   AI_OUTPUT_LIMITS: {
@@ -156,11 +155,12 @@ const EXCEPTIONS = {
     "skenario_n_pangkas",
     "skenario_n_hemat_per_hari",
   ],
-  AI_RUNWAY_LANGKAH_PLACEHOLDERS: ["batas_aman_harian", "kelebihan_per_hari"],
-  AI_ANALISIS_REKOMENDASI_PLACEHOLDERS: [
-    "skenario_n_pangkas",
-    "skenario_n_hemat_per_hari",
+  AI_ANALISIS_REKOMENDASI_TANPA: [
+    "pengeluaran_primer",
+    "pengeluaran_sekunder",
+    "pengeluaran_tersier",
   ],
+  AI_BURN_RATE_GUARD: { placeholder: "burn_rate", frasa: "batas aman" },
   AI_DAILY_UNIT: {
     akhiran: "per hari",
     ikutanTerlarang: [

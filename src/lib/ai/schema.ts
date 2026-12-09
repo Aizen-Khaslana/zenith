@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import {
+  AI_BURN_RATE_GUARD,
   AI_CATEGORY_WORDS,
   AI_DAILY_UNIT,
   AI_FORBIDDEN_PHRASES,
@@ -223,6 +224,18 @@ function dayUnitIssues(value: string): ("hilang" | "ganda")[] {
   return [...found];
 }
 
+/**
+ * Rata-rata harian disebut batas aman (K35): {burn_rate} dan frasa "batas
+ * aman" dalam satu bidang, tanpa membedakan huruf besar kecil.
+ */
+function callsBurnRateSafeLimit(value: string): boolean {
+  const G = AI_BURN_RATE_GUARD;
+  return (
+    placeholdersIn(value).includes(G.placeholder) &&
+    containsPhrase(value, G.frasa)
+  );
+}
+
 function isTierPlaceholder(name: string): boolean {
   return name === "tier_terbesar" || name.endsWith("_tier");
 }
@@ -271,6 +284,8 @@ function contentIssues(
     issues.push(`${field.path}: satuan harian ganda`);
   for (const problem of dayUnitIssues(field.value))
     issues.push(`${field.path}: satuan hari ${problem}`);
+  if (callsBurnRateSafeLimit(field.value))
+    issues.push(`${field.path}: burn rate disebut batas aman`);
   if (field.role === "judul" || field.role === "ringkasan") {
     const lower = field.value.trim().toLowerCase();
     if (P.judulGenerik.some((g) => lower.startsWith(g)))
@@ -282,16 +297,6 @@ function contentIssues(
     sentences.length > A.ringkasanKalimat
   ) {
     issues.push(`${field.path}: lebih dari ${A.ringkasanKalimat} kalimat`);
-  }
-  // K33: ringkasan ANALISIS membahas pola pengeluaran, bukan status yang
-  // sudah tampil di tab Ringkasan. Kata status di bidang lain tetap diatur
-  // aturan kesesuaian status (K28 butir 4).
-  if (
-    scope === "ANALISIS" &&
-    field.role === "ringkasan" &&
-    statusWordsIn(bare).length > 0
-  ) {
-    issues.push(`${field.path}: kata status di ringkasan ANALISIS`);
   }
   if (field.role === "saran") {
     const names = placeholdersIn(field.value);

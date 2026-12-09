@@ -79,7 +79,7 @@ describe("butir 1: placeholder per bidang", () => {
     for (const scope of AI_SCOPES) expect(issues(scope, {})).toEqual([]);
   });
 
-  test("RUNWAY: placeholder kartu ditolak di ringkasan dan, sejak K34, di langkah", () => {
+  test("RUNWAY: placeholder kartu ditolak di ringkasan, diterima di langkah", () => {
     for (const name of [
       "runway_hari",
       "tanggal_habis",
@@ -97,7 +97,7 @@ describe("butir 1: placeholder per bidang", () => {
           { aksi: "Turunkan belanja Tersier dari rata-rata {burn_rate}." },
         ],
       }),
-    ).toContain("langkah.0.aksi: placeholder tidak dikenal {burn_rate}");
+    ).toEqual([]);
   });
 
   test("DASHBOARD dan ANALISIS: placeholder kartu ditolak di judul, poin, ringkasan, dan temuan", () => {
@@ -119,8 +119,7 @@ describe("butir 1: placeholder per bidang", () => {
       "temuan.0.detail: placeholder tidak dikenal {pos_1}",
       "temuan.0.detail: placeholder tidak dikenal {pos_1_nominal}",
     ]);
-    // K33: rekomendasi ANALISIS hanya menerima placeholder skenario dan
-    // kategori, jadi nama dan nominal pos ditolak.
+    // K35: nama dan nominal pos diterima di rekomendasi ANALISIS.
     expect(
       issues("ANALISIS", {
         rekomendasi: [
@@ -129,10 +128,7 @@ describe("butir 1: placeholder per bidang", () => {
           },
         ],
       }),
-    ).toEqual([
-      "rekomendasi.0.aksi: placeholder tidak dikenal {pos_1}",
-      "rekomendasi.0.aksi: placeholder tidak dikenal {pos_1_nominal}",
-    ]);
+    ).toEqual([]);
   });
 
   test.each(AI_SCOPES.map((s) => [s]))(
@@ -301,15 +297,11 @@ describe("butir 4: kata status harus sama dengan status server", () => {
     expect(
       issues("DASHBOARD", { judul: "Arus kas masih sehat bulan ini." }),
     ).toEqual(["judul: kata status tidak sesuai"]);
-    // Ringkasan ANALISIS juga kena larangan kata status K33.
     expect(
       issues("ANALISIS", {
         ringkasan: "Belanja Primer membuat kondisi KRITIS.",
       }),
-    ).toEqual([
-      "ringkasan: kata status tidak sesuai",
-      "ringkasan: kata status di ringkasan ANALISIS",
-    ]);
+    ).toEqual(["ringkasan: kata status tidak sesuai"]);
   });
 
   test("status yang sama dan kata turunan lolos", () => {

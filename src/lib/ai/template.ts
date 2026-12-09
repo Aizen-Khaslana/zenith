@@ -153,20 +153,15 @@ export function analisisTemplate(p: AnalisisPayload): AnalisisOutput {
     });
   }
 
-  // K33: nominal rekomendasi hanya dari skenario pangkas Tersier. Skenario
-  // hanya ditawarkan bila hematnya lebih dari nol; tanpa skenario,
-  // rekomendasi ditulis tanpa nominal.
+  // K35: teks b2-visual. Skenario hanya ditawarkan bila hematnya lebih dari
+  // nol (render.ts); tanpa skenario dipakai cabang B1.2, karena total
+  // kategori tidak ditawarkan di rekomendasi.
   const rekomendasi: { aksi: string }[] = [];
   const [small, large] = p.skenario_hemat;
-  if (small && small.hemat_per_hari > 0) {
+  if (tiers.TERSIER.nominal > 0 && small && small.hemat_per_hari > 0) {
     rekomendasi.push({
       aksi: "Pangkas Tersier {skenario_1_pangkas} agar hemat {skenario_1_hemat_per_hari}.",
     });
-    if (large && large.hemat_per_hari > 0) {
-      rekomendasi.push({
-        aksi: "Bila belum cukup, pangkas Tersier {skenario_2_pangkas} agar hemat {skenario_2_hemat_per_hari}.",
-      });
-    }
   } else if (tiers.SEKUNDER.nominal > 0) {
     rekomendasi.push({
       aksi: "Tunda belanja Sekunder yang bisa menunggu sampai bulan depan.",
@@ -176,12 +171,14 @@ export function analisisTemplate(p: AnalisisPayload): AnalisisOutput {
       aksi: `Catat setiap pengeluaran ${topLabel} agar polanya mudah dipantau.`,
     });
   }
-  if (rekomendasi.length < AI_OUTPUT_LIMITS.ANALISIS.rekomendasiMax) {
-    if (p.pos_teratas.length > 0) {
-      rekomendasi.push({
-        aksi: "Tinjau pos terbesar di kategori {pos_1_tier} sebelum belanja berikutnya.",
-      });
-    }
+  if (p.pos_teratas.length > 0) {
+    rekomendasi.push({
+      aksi: "Tinjau pos {pos_1} di kategori {pos_1_tier} senilai {pos_1_nominal}.",
+    });
+  } else if (large && large.hemat_per_hari > 0) {
+    rekomendasi.push({
+      aksi: "Pangkas Tersier {skenario_2_pangkas} agar hemat {skenario_2_hemat_per_hari}.",
+    });
   }
 
   return {
@@ -216,15 +213,13 @@ export function runwayTemplate(p: RunwayPayload): RunwayOutput {
 
   const over = overLimit(p);
 
-  // K34: langkah hanya memakai daftar putih AI_RUNWAY_LANGKAH_PLACEHOLDERS.
-  // Tanpa batas aman (saldo nol atau negatif) langkah ditulis tanpa nominal.
   const langkah: { aksi: string }[] = [];
   if (p.batas_aman_harian === null) {
     langkah.push({
-      aksi: "Tunda belanja Tersier sampai ada pemasukan baru.",
+      aksi: "Tunda belanja Tersier sampai pemasukan baru menutup pengeluaran {burn_rate}.",
     });
     langkah.push({
-      aksi: "Catat setiap pengeluaran agar polanya mudah dipantau.",
+      aksi: "Catat setiap pengeluaran agar rata-rata {burn_rate} terpantau.",
     });
   } else {
     langkah.push({
@@ -235,10 +230,8 @@ export function runwayTemplate(p: RunwayPayload): RunwayOutput {
     langkah.push({
       aksi:
         p.tingkat_risiko === "RENDAH"
-          ? "Simpan sisa jatah harian di bawah {batas_aman_harian} sebagai cadangan akhir bulan."
-          : over
-            ? "Tunda belanja Tersier agar pengeluaran harian kembali di bawah {batas_aman_harian}."
-            : "Tunda belanja Tersier agar pengeluaran harian tetap di bawah {batas_aman_harian}.",
+          ? "Sisihkan sebagian saldo {saldo_sekarang} sebagai cadangan akhir bulan."
+          : "Tunda belanja Tersier agar rata-rata harian turun dari {burn_rate}.",
     });
   }
 

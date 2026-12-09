@@ -8,6 +8,7 @@ import {
   WalletIcon,
   type LucideIcon,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { DashboardOutput, PointIcon } from "@/lib/ai/schema";
@@ -45,7 +46,16 @@ export function DashboardSummarySection({
   const { consent, available, requestConsent, setConsent, pending } =
     useAiConsent();
   const [view, setView] = useState(initial);
-  const ensure = api.narrative.ensure.useMutation();
+  const router = useRouter();
+  // K35: onSuccess di opsi useMutation tetap berjalan walau tab sudah
+  // dilepas; router.refresh() memperbarui props `initial` dari server.
+  const ensure = api.narrative.ensure.useMutation({
+    onSuccess: (next) => {
+      const refresh = next.status !== view.status || next.status === "DONE";
+      setView(next);
+      if (refresh) router.refresh();
+    },
+  });
   const utils = api.useUtils();
   const started = useRef<string | null>(null);
 
@@ -64,7 +74,7 @@ export function DashboardSummarySection({
   };
 
   const run = useCallback(() => {
-    ensure.mutate({ directoryId }, { onSuccess: (next) => setView(next) });
+    ensure.mutate({ directoryId });
   }, [directoryId, ensure]);
 
   // Ref mencegah panggilan ganda saat React Strict Mode menjalankan efek dua kali.
