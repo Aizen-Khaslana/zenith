@@ -14,7 +14,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type DragEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import { toast } from "sonner";
 
 import { CardThemeIcon } from "@/components/card-theme-icon";
@@ -81,6 +87,7 @@ import { api } from "@/trpc/react";
 import {
   amountTextToInputValue,
   countFilledRows,
+  editorSnapshot,
   inputValueToAmountText,
   overLimitMessage,
   rowIssueMessages,
@@ -201,6 +208,20 @@ export function SheetsEditor({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  // K32: sidik keadaan awal untuk peringatan keluar halaman. Diambil dari
+  // nilai awal yang sama dengan state di atas.
+  const [baseline] = useState(() =>
+    editorSnapshot({
+      name: initialName,
+      theme: initialTheme,
+      openingBalance: initialOpeningBalance,
+      rows:
+        initialRows && initialRows.length > 0
+          ? initialRows
+          : [createEmptyRow(today)],
+    }),
+  );
+  const [saved, setSaved] = useState(false);
 
   // State Form Input Cepat
   const [quickDate, setQuickDate] = useState(today);
@@ -276,8 +297,33 @@ export function SheetsEditor({
     };
   }, [rowValidations, openingBalance]);
 
+  const hasUnsavedChanges = useMemo(
+    () =>
+      editorSnapshot({
+        name: directoryName,
+        theme: cardTheme,
+        openingBalance,
+        rows,
+      }) !== baseline,
+    [directoryName, cardTheme, openingBalance, rows, baseline],
+  );
+
+  // K32: peringatan bawaan browser saat menutup tab, memuat ulang, atau
+  // pindah ke alamat luar, hanya bila ada perubahan belum tersimpan. Klik
+  // tautan di dalam aplikasi tidak tercegat: App Router Next.js 15 belum
+  // punya API resmi untuk menahan navigasi klien.
+  useEffect(() => {
+    if (!hasUnsavedChanges || saved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedChanges, saved]);
+
   const saveMutation = api.dataset.save.useMutation({
     onSuccess: (res) => {
+      setSaved(true);
       toast.success(
         hasExistingBatch
           ? "Data transaksi berhasil diperbarui dan dianalisis."

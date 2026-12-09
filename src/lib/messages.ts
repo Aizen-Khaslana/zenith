@@ -50,7 +50,7 @@ export function formatRowIssue(
 
 /** Kesalahan tingkat dataset dan file (Lampiran B). */
 export const DATASET_MESSAGES = {
-  "V-14": "Saldo Kas Awal harus bilangan bulat, 0 sampai 999.999.999.",
+  "V-14": "Saldo awal harus bilangan bulat, 0 sampai 999.999.999.",
   "F-01": "Format file tidak didukung. Gunakan file .xlsx, .xls, atau .csv.",
   "F-02": "Ukuran file melebihi 5 MB.",
   "F-03": (missing: readonly string[]) =>

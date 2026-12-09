@@ -88,3 +88,40 @@ export function toRowIssueCode(code: string | null): RowIssueCode | null {
     ? (code as RowIssueCode)
     : null;
 }
+
+export type EditorSnapshotInput = {
+  name: string;
+  theme: string;
+  openingBalance: number | null;
+  rows: readonly {
+    date: string;
+    label: string;
+    amount: string;
+    type: string;
+    expense_tier: string;
+    income_source: string;
+  }[];
+};
+
+/**
+ * Sidik isi editor untuk mendeteksi perubahan belum tersimpan (K32).
+ * Mencakup nama, tema, saldo awal, dan isi setiap baris tabel menurut
+ * urutannya. Id baris tidak ikut, sehingga baris kosong awal yang dibuat
+ * ulang tetap dianggap sama. Isian input cepat yang belum ditambahkan ke
+ * tabel tidak dihitung.
+ */
+export function editorSnapshot(input: EditorSnapshotInput): string {
+  return JSON.stringify([
+    input.name,
+    input.theme,
+    input.openingBalance,
+    input.rows.map((r) => [
+      r.date,
+      r.label,
+      r.amount,
+      r.type,
+      r.expense_tier,
+      r.income_source,
+    ]),
+  ]);
+}

@@ -66,3 +66,9 @@ export const CLIP_LABEL_MAX_ROWS = 2;
 
 /** Satu megabita dalam bita, untuk menampilkan batas ukuran berkas unggah. */
 export const BYTES_PER_MEGABYTE = 1_048_576;
+
+/** InfoTip (K32): jarak popover dari pemicu dan jarak aman dari tepi layar. */
+export const INFO_TIP_SIDE_OFFSET_PX = 4;
+export const INFO_TIP_VIEWPORT_MARGIN_PX = 16;
+/** Jeda sebelum InfoTip terbuka saat diarahkan penunjuk (bawaan Base UI 300). */
+export const INFO_TIP_HOVER_DELAY_MS = 300;

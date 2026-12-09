@@ -37,7 +37,7 @@ describe("pesan per baris V-01 sampai V-13", () => {
 describe("pesan tingkat dataset dan file", () => {
   test("V-14, F-01, F-02, F-08", () => {
     expect(DATASET_MESSAGES["V-14"]).toBe(
-      "Saldo Kas Awal harus bilangan bulat, 0 sampai 999.999.999.",
+      "Saldo awal harus bilangan bulat, 0 sampai 999.999.999.",
     );
     expect(DATASET_MESSAGES["F-01"]).toBe(
       "Format file tidak didukung. Gunakan file .xlsx, .xls, atau .csv.",

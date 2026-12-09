@@ -6,6 +6,7 @@ import { applyNominalEdit, digitsToValue } from "@/lib/format/nominal-input";
 import {
   amountTextToInputValue,
   countFilledRows,
+  editorSnapshot,
   inputValueToAmountText,
   isBlankRow,
   overLimitMessage,
@@ -149,5 +150,46 @@ describe("uploadReplaceNote (KD-27)", () => {
     expect(uploadReplaceNote(1200, "Simpan dan analisis")).toBe(
       "Isi berkas akan menggantikan 1.200 baris di tabel. Perubahan baru tersimpan setelah Anda menekan Simpan dan analisis.",
     );
+  });
+});
+
+describe("editorSnapshot (K32, peringatan keluar halaman)", () => {
+  const row = {
+    date: "2026-11-01",
+    label: "Makan",
+    amount: "25000",
+    type: "PENGELUARAN",
+    expense_tier: "PRIMER",
+    income_source: "",
+  };
+  const base = {
+    name: "November",
+    theme: "daily",
+    openingBalance: 0,
+    rows: [{ id: "a", ...row }],
+  };
+
+  test("id baris tidak memengaruhi sidik", () => {
+    const rowWithOtherId = { id: "b", ...row };
+    expect(editorSnapshot({ ...base, rows: [rowWithOtherId] })).toBe(
+      editorSnapshot(base),
+    );
+  });
+
+  test("perubahan nama, tema, saldo, atau sel terdeteksi", () => {
+    const before = editorSnapshot(base);
+    expect(editorSnapshot({ ...base, name: "Desember" })).not.toBe(before);
+    expect(editorSnapshot({ ...base, theme: "travel" })).not.toBe(before);
+    expect(editorSnapshot({ ...base, openingBalance: null })).not.toBe(before);
+    expect(
+      editorSnapshot({ ...base, rows: [{ ...row, amount: "26000" }] }),
+    ).not.toBe(before);
+  });
+
+  test("menambah atau menukar urutan baris terdeteksi", () => {
+    const other = { ...row, label: "Kos" };
+    const two = editorSnapshot({ ...base, rows: [row, other] });
+    expect(two).not.toBe(editorSnapshot(base));
+    expect(editorSnapshot({ ...base, rows: [other, row] })).not.toBe(two);
   });
 });
