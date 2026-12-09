@@ -64,7 +64,11 @@ describe("computeSaldoSekarat (K1)", () => {
 
   test("tanpa pengeluaran tidak memicu syarat runway", () => {
     expect(
-      computeSaldoSekarat({ ...base, totalExpense: 0, currentBalance: 1_000_000 }),
+      computeSaldoSekarat({
+        ...base,
+        totalExpense: 0,
+        currentBalance: 1_000_000,
+      }),
     ).toBeNull();
   });
 });

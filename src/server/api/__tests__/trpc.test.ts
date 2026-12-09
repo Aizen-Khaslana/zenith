@@ -75,9 +75,7 @@ describe("procedure", () => {
 describe("errorFormatter (PRD 6.5)", () => {
   // createCaller tidak menjalankan errorFormatter, jadi diuji lewat handler HTTP.
   async function call(path: string, method: "GET" | "POST", input?: unknown) {
-    const { fetchRequestHandler } = await import(
-      "@trpc/server/adapters/fetch"
-    );
+    const { fetchRequestHandler } = await import("@trpc/server/adapters/fetch");
     const superjson = (await import("superjson")).default;
     const encoded = encodeURIComponent(
       JSON.stringify(superjson.serialize(input)),

@@ -123,12 +123,7 @@ export function RunwayTimelineBar({
       </div>
       {/* Ponsel dan titik rapat: daftar berurutan. Layar lebar dengan jarak
           cukup: label tepat di bawah titiknya (KD-9). */}
-      <ol
-        className={cn(
-          "grid gap-4 sm:grid-cols-3",
-          aligned && "sm:hidden",
-        )}
-      >
+      <ol className={cn("grid gap-4 sm:grid-cols-3", aligned && "sm:hidden")}>
         {markers.map((m) => (
           <MarkerLabel key={m.kind} marker={m} runwayLabel={runwayLabel} />
         ))}
@@ -146,7 +141,11 @@ export function RunwayTimelineBar({
                 )}
                 style={{ left: `${m.percent}%` }}
               >
-                <MarkerText marker={m} runwayLabel={runwayLabel} align={align} />
+                <MarkerText
+                  marker={m}
+                  runwayLabel={runwayLabel}
+                  align={align}
+                />
               </li>
             );
           })}

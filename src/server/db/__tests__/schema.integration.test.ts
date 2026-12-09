@@ -67,8 +67,12 @@ describe("migrasi", () => {
 
 describe("PRAGMA foreign_keys (K-13)", () => {
   test("aktif pada panggilan pertama dan berikutnya", async () => {
-    expect(await fkValue(() => t.client.execute("PRAGMA foreign_keys"))).toBe(1);
-    expect(await fkValue(() => t.client.execute("PRAGMA foreign_keys"))).toBe(1);
+    expect(await fkValue(() => t.client.execute("PRAGMA foreign_keys"))).toBe(
+      1,
+    );
+    expect(await fkValue(() => t.client.execute("PRAGMA foreign_keys"))).toBe(
+      1,
+    );
   });
 
   test("aktif di dalam transaksi interaktif", async () => {
@@ -82,7 +86,9 @@ describe("PRAGMA foreign_keys (K-13)", () => {
 
   test("aktif di dalam batch", async () => {
     const [rs] = await t.client.batch(["PRAGMA foreign_keys"], "read");
-    expect(Number((rs!.rows[0] as { foreign_keys?: unknown }).foreign_keys)).toBe(1);
+    expect(
+      Number((rs!.rows[0] as { foreign_keys?: unknown }).foreign_keys),
+    ).toBe(1);
   });
 
   test("enforceForeignKeys gagal bila pragma tetap 0", async () => {
@@ -105,7 +111,9 @@ describe("CASCADE", () => {
     const target = await insertFullDataset(t.db, userId);
     const other = await insertFullDataset(t.db, userId);
 
-    await t.db.delete(directories).where(eq(directories.id, target.directoryId));
+    await t.db
+      .delete(directories)
+      .where(eq(directories.id, target.directoryId));
 
     expect(await rows(directories)).toBe(1);
     expect(await rows(importBatches)).toBe(1);
@@ -113,7 +121,9 @@ describe("CASCADE", () => {
     expect(await rows(batchAnalytics)).toBe(1);
     expect(await rows(simulations)).toBe(1);
     expect(await rows(aiFeedbacks)).toBe(2);
-    const [left] = await t.db.select({ id: importBatches.id }).from(importBatches);
+    const [left] = await t.db
+      .select({ id: importBatches.id })
+      .from(importBatches);
     expect(left?.id).toBe(other.batchId);
   });
 
@@ -301,7 +311,10 @@ describe("CHECK dan foreign key", () => {
 
   test("tier di luar enum ditolak", async () => {
     const { batchId } = await newBatch();
-    await expectConstraint(() => trx(batchId, { expenseTier: "MEWAH" }), "CHECK");
+    await expectConstraint(
+      () => trx(batchId, { expenseTier: "MEWAH" }),
+      "CHECK",
+    );
   });
 
   test("type di luar enum ditolak", async () => {

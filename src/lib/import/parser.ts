@@ -269,7 +269,10 @@ export function buildXlsxTemplateBlob(): Blob {
   ]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Template Zenith");
-  const out = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  const out = XLSX.write(wb, {
+    type: "array",
+    bookType: "xlsx",
+  }) as ArrayBuffer;
   return new Blob([out], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });

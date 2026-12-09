@@ -31,7 +31,7 @@ export function SignInSection({ nextPath, hasError }: SignInSectionProps) {
           <span className="text-foreground text-xl font-bold">Zenith.</span>
         </div>
 
-        <p className="text-brand-accent-strong text-[11px]/4 font-semibold uppercase tracking-wider">
+        <p className="text-brand-accent-strong text-[11px]/4 font-semibold tracking-wider uppercase">
           Selamat datang di Zenith
         </p>
         <h2 className="text-2xl/[1.25] font-semibold sm:text-3xl/[1.25] xl:text-[32px]/[1.25]">

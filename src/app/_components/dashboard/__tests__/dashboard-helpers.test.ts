@@ -6,11 +6,20 @@ import { dashboardWarnings } from "../dashboard-warnings";
 describe("dashboardWarnings (PRD 7.5)", () => {
   test("W-01 dan W-02 di Ringkasan, ditambah W-03 dan W-04 di Runway", () => {
     const w = dashboardWarnings(
-      { periodEnd: "2026-11-03", dayCount: 3, regressionStatus: "DATA_TIDAK_CUKUP" },
+      {
+        periodEnd: "2026-11-03",
+        dayCount: 3,
+        regressionStatus: "DATA_TIDAK_CUKUP",
+      },
       "2026-12-08",
     );
     expect(w.summary.map((i) => i.code)).toEqual(["W-01", "W-02"]);
-    expect(w.runway.map((i) => i.code)).toEqual(["W-01", "W-02", "W-03", "W-04"]);
+    expect(w.runway.map((i) => i.code)).toEqual([
+      "W-01",
+      "W-02",
+      "W-03",
+      "W-04",
+    ]);
   });
 
   test("data segar dan cukup panjang hanya menampilkan W-04 di Runway", () => {

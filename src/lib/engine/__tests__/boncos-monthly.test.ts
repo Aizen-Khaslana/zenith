@@ -75,8 +75,20 @@ describe("computeMonthlyRecap & detectBoncos", () => {
   });
   test("kategori boncos seri memilih Tersier lebih dahulu (PRD 7.6)", () => {
     const rows: TransactionWithLabel[] = [
-      { date: "2026-11-01", label: "Kos", amount: 100_000, type: "PENGELUARAN", expense_tier: "PRIMER" },
-      { date: "2026-11-01", label: "Kafe", amount: 100_000, type: "PENGELUARAN", expense_tier: "TERSIER" },
+      {
+        date: "2026-11-01",
+        label: "Kos",
+        amount: 100_000,
+        type: "PENGELUARAN",
+        expense_tier: "PRIMER",
+      },
+      {
+        date: "2026-11-01",
+        label: "Kafe",
+        amount: 100_000,
+        type: "PENGELUARAN",
+        expense_tier: "TERSIER",
+      },
     ];
     expect(detectBoncos(rows).topTier?.tier).toBe("TERSIER");
   });

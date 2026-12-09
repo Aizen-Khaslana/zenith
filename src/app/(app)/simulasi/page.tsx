@@ -36,7 +36,9 @@ export default async function SimulasiPage({
   const { selected, invalid } = pickActiveDirectory(withData, dir);
   if (invalid) notFound();
 
-  const breadcrumb = <PageBreadcrumb items={[{ title: "Simulasi skenario" }]} />;
+  const breadcrumb = (
+    <PageBreadcrumb items={[{ title: "Simulasi skenario" }]} />
+  );
 
   if (!selected) {
     return (
@@ -55,8 +57,8 @@ export default async function SimulasiPage({
               Simulasi membutuhkan direktori berisi data
             </h2>
             <p className="text-muted-foreground text-sm">
-              Isi atau unggah data transaksi di Direktori data terlebih dahulu agar
-              sistem dapat menghitung resep penghematan secara akurat.
+              Isi atau unggah data transaksi di Direktori data terlebih dahulu
+              agar sistem dapat menghitung resep penghematan secara akurat.
             </p>
           </div>
           <Button

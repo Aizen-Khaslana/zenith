@@ -46,6 +46,9 @@ export function formatRupiahAxis(value: number): string {
   const abs = Math.abs(value);
   const unit = abs >= MILLION ? MILLION : abs >= THOUSAND ? THOUSAND : 1;
   const suffix = unit === MILLION ? "jt" : unit === THOUSAND ? "rb" : "";
-  const exact = (abs / unit).toFixed(6).replace(/\.?0+$/, "").replace(".", ",");
+  const exact = (abs / unit)
+    .toFixed(6)
+    .replace(/\.?0+$/, "")
+    .replace(".", ",");
   return `${sign}Rp${exact}${suffix}`;
 }

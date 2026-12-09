@@ -7,7 +7,9 @@ export function directoriesWithData<
   T extends { batch: { createdAt: Date } | null },
 >(dirs: readonly T[]): (T & { batch: NonNullable<T["batch"]> })[] {
   return dirs
-    .filter((d): d is T & { batch: NonNullable<T["batch"]> } => d.batch !== null)
+    .filter(
+      (d): d is T & { batch: NonNullable<T["batch"]> } => d.batch !== null,
+    )
     .sort((a, b) => b.batch.createdAt.getTime() - a.batch.createdAt.getTime());
 }
 

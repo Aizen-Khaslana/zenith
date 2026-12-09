@@ -26,7 +26,7 @@ export function HeroSection() {
           <span className="text-2xl font-bold tracking-tight">Zenith.</span>
         </div>
 
-        <p className="text-panel-muted-foreground mt-6 text-[11px]/4 font-semibold uppercase tracking-wider lg:mt-8">
+        <p className="text-panel-muted-foreground mt-6 text-[11px]/4 font-semibold tracking-wider uppercase lg:mt-8">
           {APP_LABEL}
         </p>
         <h1 className="mt-3 text-3xl/[1.2] font-semibold sm:text-4xl/[1.2] xl:text-[44px]/[1.18]">
@@ -43,7 +43,7 @@ export function HeroSection() {
           aria-hidden="true"
           className="bg-panel text-panel-foreground border-panel-border mt-6 flex w-full flex-col rounded-xl border p-5"
         >
-          <p className="text-panel-muted-foreground text-[10px]/4 font-semibold uppercase tracking-wider">
+          <p className="text-panel-muted-foreground text-[10px]/4 font-semibold tracking-wider uppercase">
             Kesehatan finansial Anda
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-4">

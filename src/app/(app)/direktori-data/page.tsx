@@ -39,8 +39,8 @@ export default async function DirektoriDataPage() {
               Mulai dalam 3 langkah mudah
             </h2>
             <p className="text-muted-foreground text-sm">
-              Belum ada direktori tersimpan. Buat direktori pertama Anda
-              untuk membuka diagnosis Dashboard dan Simulasi skenario.
+              Belum ada direktori tersimpan. Buat direktori pertama Anda untuk
+              membuka diagnosis Dashboard dan Simulasi skenario.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
